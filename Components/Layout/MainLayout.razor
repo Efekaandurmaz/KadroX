@@ -1,0 +1,54 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject KadroX.Services.OturumService Oturum
+
+<div class="kx-shell">
+    <main class="kx-main">
+        @Body
+    </main>
+
+    @if (Oturum.GirisYapildiMi)
+    {
+        <nav class="kx-bottom-nav" aria-label="Ana menü">
+            <NavLink href="" Match="NavLinkMatch.All" class="kx-nav-item">
+                <span class="kx-nav-icon">🏠</span>
+                <span>Ana Sayfa</span>
+            </NavLink>
+            <NavLink href="maclar" class="kx-nav-item">
+                <span class="kx-nav-icon">⚽</span>
+                <span>Maçlar</span>
+            </NavLink>
+            <NavLink href="siralamalar" class="kx-nav-item">
+                <span class="kx-nav-icon">🏆</span>
+                <span>Sıralama</span>
+            </NavLink>
+            <NavLink href="profil" class="kx-nav-item">
+                <span class="kx-nav-icon">👤</span>
+                <span>Profil</span>
+            </NavLink>
+        </nav>
+    }
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    <span>Beklenmeyen bir hata oluştu.</span>
+    <a href="." class="reload">Yenile</a>
+    <span class="dismiss">✕</span>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Oturum.OnChange += HandleOturumDegisti;
+    }
+
+    private void HandleOturumDegisti()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Oturum.OnChange -= HandleOturumDegisti;
+    }
+}

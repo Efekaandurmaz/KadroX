@@ -1,0 +1,18 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(Layout.MainLayout)">
+            <div class="kx-dashboard">
+                <div class="kx-card" style="text-align:center; padding:32px 18px; margin-top:24px;">
+                    <div style="font-size:36px; margin-bottom:8px;">⚽</div>
+                    <h2 style="margin:0 0 8px; color:#fff;">Sayfa Bulunamadı</h2>
+                    <p style="color:#94a3b8; font-size:13.5px; margin:0 0 20px;">Aradığın sayfa taşınmış veya mevcut değil.</p>
+                    <a href="" class="kx-btn-neon-primary">Ana Sayfaya Dön</a>
+                </div>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

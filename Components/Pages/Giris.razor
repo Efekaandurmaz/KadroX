@@ -1,0 +1,77 @@
+@page "/giris"
+@inject KadroX.Services.OturumService Oturum
+@inject NavigationManager Nav
+
+<div class="kx-dashboard">
+    <div class="kx-topbar">
+        <a href="" class="kx-topbar-brand" style="text-decoration:none; color:#fff;">
+            <img src="images/logo.png?v=4" alt="KadroX" class="kx-logo-nav" />
+            <span>Kadro<strong class="kx-neon-x">X</strong></span>
+        </a>
+    </div>
+
+    <div class="kx-card" style="margin-top:20px; padding:24px 18px;">
+        <div style="text-align:center; margin-bottom:20px;">
+            <img src="images/logo.png?v=4" alt="KadroX" class="kx-logo-auth" />
+            <h1 style="margin:0 0 4px; font-size:24px; font-weight:900; color:#fff;">Giriş Yap</h1>
+            <p style="margin:0; font-size:13px; color:#94a3b8;">Sahaya dönmek için bilgilerini gir.</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(hataMesaji))
+        {
+            <div style="background:rgba(239,68,68,0.16); border:1px solid #ef4444; color:#fca5a5; padding:10px 12px; border-radius:10px; font-size:12.5px; margin-bottom:14px;">
+                @hataMesaji
+            </div>
+        }
+
+        <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">E-posta</label>
+        <input type="email" class="kx-input" placeholder="ornek@mail.com" @bind="email" />
+
+        <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">Şifre</label>
+        <input type="password" class="kx-input" style="margin-bottom:6px;" placeholder="••••••" @bind="sifre" />
+
+        <div style="text-align:right; margin-bottom:12px;">
+            <a href="sifremi-unuttum" class="kx-subtle-link-btn" style="text-decoration:none; color:#4ade80;">Şifremi Unuttum?</a>
+        </div>
+
+        <button type="button" class="kx-btn-neon-primary" disabled="@yukleniyor" @onclick="GirisYap" style="margin-top:4px; margin-bottom:10px;">
+            @(yukleniyor ? "Giriş yapılıyor..." : "Giriş Yap")
+        </button>
+
+        <a href="kayit" class="kx-btn-neon-outline">Hesabın yok mu? Kayıt Ol</a>
+    </div>
+</div>
+
+@code {
+    private string email = "";
+    private string sifre = "";
+    private string hataMesaji = "";
+    private bool yukleniyor = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Oturum.GirisYapildiMi)
+            await Oturum.OturumuYukleAsync();
+
+        if (Oturum.GirisYapildiMi)
+            Nav.NavigateTo("");
+    }
+
+    private async Task GirisYap()
+    {
+        hataMesaji = "";
+        yukleniyor = true;
+
+        var sonuc = await Oturum.GirisYapAsync(email, sifre);
+        yukleniyor = false;
+
+        if (sonuc.Basarili)
+        {
+            Nav.NavigateTo("");
+        }
+        else
+        {
+            hataMesaji = sonuc.Hata ?? "Giriş yapılamadı.";
+        }
+    }
+}

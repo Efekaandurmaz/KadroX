@@ -1,0 +1,491 @@
+@page "/profil"
+@using Microsoft.EntityFrameworkCore
+@using KadroX.Data
+@using KadroX.Models
+@inject ApplicationDbContext Db
+@inject KadroX.Services.OturumService Oturum
+@inject NavigationManager Nav
+
+<div class="kx-dashboard">
+    <div class="kx-topbar">
+        <div class="kx-topbar-brand">
+            <img src="images/logo.png?v=4" alt="KadroX" class="kx-logo-nav" />
+            <span>Kadro<strong class="kx-neon-x">X</strong></span>
+        </div>
+        <button type="button" @onclick="() => duzenlemeAcik = !duzenlemeAcik"
+                style="background:none; border:none; color:#cbd5e1; font-size:20px; cursor:pointer; padding:0;">
+            ⚙️
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(bilgiMesaji))
+    {
+        <div style="background:rgba(16,232,86,0.16); border:1px solid #10e856; color:#86efac; padding:10px 14px; border-radius:12px; font-size:13px; margin-bottom:14px;">
+            @bilgiMesaji
+        </div>
+    }
+
+    @{
+        var kartSeviyesi = oySayisi == 0
+            ? "tier-silver"
+            : ortalamaReyting >= 8.5
+                ? "tier-gold"
+                : ortalamaReyting >= 7.0
+                    ? "tier-neon"
+                    : "tier-silver";
+        var golOrt = toplamMac > 0 ? ((double)toplamGol / toplamMac).ToString("0.0") : "0.0";
+        var rolIkon = aktifUyelik?.Rol == "Kurucu" ? "👑" : "🛡️";
+    }
+    <div class="kx-fifa-card @kartSeviyesi">
+        <div class="kx-fifa-top">
+            <div class="kx-fifa-ovr-col">
+                <div class="kx-fifa-ovr">@(oySayisi > 0 ? ortalamaReyting.ToString("0.0") : "—")</div>
+                <div class="kx-fifa-pos">@MevkiKisalt(secilenMevki)</div>
+                <div class="kx-fifa-role-icon" title="@(aktifUyelik?.Rol ?? "Takım Üyesi")">@rolIkon</div>
+            </div>
+            <div class="kx-fifa-center-col">
+                <div class="kx-fifa-avatar">@BasHarfler(gorunenAd)</div>
+                <div class="kx-fifa-chips">
+                    <span class="kx-fifa-pill">@(aktifUyelik?.Grup?.Ad ?? "Takımsız")</span>
+                    @if (kalecideOynar)
+                    {
+                        <span class="kx-fifa-pill gk">🧤 Kaleye Geçebilir</span>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="kx-fifa-name-wrap">
+            <div class="kx-fifa-name">@gorunenAd</div>
+            <div class="kx-fifa-sub">
+                @secilenMevki • @(aktifUyelik?.Rol ?? "Takım Üyesi") • @oySayisi oy
+            </div>
+        </div>
+
+        <div class="kx-fifa-stats">
+            <div class="kx-fifa-stat">
+                <span class="kx-fifa-stat-val">@toplamMac</span>
+                <span class="kx-fifa-stat-lbl">MAÇ</span>
+            </div>
+            <div class="kx-fifa-stat">
+                <span class="kx-fifa-stat-val green">@toplamGol</span>
+                <span class="kx-fifa-stat-lbl">GOL</span>
+            </div>
+            <div class="kx-fifa-stat">
+                <span class="kx-fifa-stat-val gold">@motmSayisi</span>
+                <span class="kx-fifa-stat-lbl">MAÇIN OYUNCUSU</span>
+            </div>
+            <div class="kx-fifa-stat">
+                <span class="kx-fifa-stat-val purple">@golOrt</span>
+                <span class="kx-fifa-stat-lbl">G/M</span>
+            </div>
+        </div>
+    </div>
+
+    @{
+        var sonucluMac = galibiyetSayisi + maglubiyetSayisi;
+        var kazanmaYuzdesi = sonucluMac > 0 ? (int)Math.Round((double)galibiyetSayisi * 100.0 / sonucluMac) : 0;
+    }
+    <div class="kx-card kx-record-card">
+        <div class="kx-card-header" style="margin-bottom:10px;">
+            <div class="kx-card-title">🏆 Maç Karnesi</div>
+            <span style="font-size:11.5px; font-weight:700; color:@(sonucluMac > 0 && kazanmaYuzdesi >= 50 ? "#4ade80" : "#94a3b8");">
+                @(sonucluMac > 0 ? $"%{kazanmaYuzdesi} Galibiyet" : "Henüz maç yok")
+            </span>
+        </div>
+
+        <div class="kx-record-grid">
+            <div class="kx-record-box">
+                <span class="kx-record-val">@toplamMac</span>
+                <span class="kx-record-lbl">OYNANAN</span>
+            </div>
+            <div class="kx-record-box">
+                <span class="kx-record-val win">@galibiyetSayisi</span>
+                <span class="kx-record-lbl">GALİBİYET</span>
+            </div>
+            <div class="kx-record-box">
+                <span class="kx-record-val loss">@maglubiyetSayisi</span>
+                <span class="kx-record-lbl">MAĞLUBİYET</span>
+            </div>
+            <div class="kx-record-box">
+                <span class="kx-record-val pct">@(sonucluMac > 0 ? $"%{kazanmaYuzdesi}" : "—")</span>
+                <span class="kx-record-lbl">KAZANMA</span>
+            </div>
+        </div>
+
+        @if (sonucluMac > 0)
+        {
+            <div class="kx-winbar-track" aria-label="Kazanma oranı %@kazanmaYuzdesi">
+                <div class="kx-winbar-fill" style="width:@(kazanmaYuzdesi)%;"></div>
+            </div>
+        }
+
+        @if (sonMacFormu.Any())
+        {
+            <div class="kx-form-row">
+                <span class="kx-form-label">Son Maçlar:</span>
+                <div class="kx-form-pills">
+                    @foreach (var item in sonMacFormu)
+                    {
+                        <span class="kx-form-pill @(item.Sonuc == "G" ? "win" : "loss")"
+                              title="@item.Saha (@item.Skor - @(item.Takim == "A" ? "Siyah" : "Mavi"))">
+                            <span class="kx-pitch-dot @(item.Takim == "A" ? "siyah" : "mavi")" style="width:7px; height:7px;"></span>
+                            <span>@item.Sonuc</span>
+                        </span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (duzenlemeAcik)
+    {
+        <div class="kx-card" style="border-color:#10e856;">
+            <div class="kx-card-title" style="margin-bottom:12px;">✏️ Oyuncu Bilgilerini Güncelle</div>
+            <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">Görünen Ad (Uygulamada görünecek ismin)</label>
+            <input type="text" class="kx-input" @bind="gorunenAd" placeholder="Örn: efekaan" />
+
+            @if (aktifUyelik != null)
+            {
+                <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">1. Mevki</label>
+                <select class="kx-input" @bind="secilenMevki">
+                    <option value="Kaleci">Kaleci</option>
+                    <option value="Defans">Defans</option>
+                    <option value="Orta Saha">Orta Saha</option>
+                    <option value="Forvet">Forvet</option>
+                </select>
+
+                <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#e2e8f0; margin-bottom:14px; cursor:pointer;">
+                    <input type="checkbox" @bind="kalecideOynar" style="accent-color:#10e856; width:16px; height:16px;" />
+                    <span>Gerektiğinde kaleye geçebilirim</span>
+                </label>
+            }
+
+            <button type="button" class="kx-btn-neon-primary" @onclick="BilgileriKaydet">Değişiklikleri Kaydet</button>
+        </div>
+    }
+
+    <div class="kx-card" style="padding:6px 14px;">
+        <a href="siralamalar" style="display:flex; align-items:center; justify-content:space-between; padding:13px 0; border-bottom:1px solid rgba(255,255,255,0.07); text-decoration:none; color:#fff;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-size:20px; color:#10e856;">📊</span>
+                <div>
+                    <div style="font-size:14px; font-weight:700;">Performansım</div>
+                    <div style="font-size:11.5px; color:#94a3b8;">Reyting, Maçın Oyuncusu ve sezonluk sıralama</div>
+                </div>
+            </div>
+            <span style="color:#64748b;">&gt;</span>
+        </a>
+
+        <a href="maclar" style="display:flex; align-items:center; justify-content:space-between; padding:13px 0; border-bottom:1px solid rgba(255,255,255,0.07); text-decoration:none; color:#fff;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-size:20px; color:#10e856;">🏆</span>
+                <div>
+                    <div style="font-size:14px; font-weight:700;">Maçlarım</div>
+                    <div style="font-size:11.5px; color:#94a3b8;">Planlanan ve geçmiş maçlar</div>
+                </div>
+            </div>
+            <span style="color:#64748b;">&gt;</span>
+        </a>
+
+        <a href="takim" style="display:flex; align-items:center; justify-content:space-between; padding:13px 0; border-bottom:1px solid rgba(255,255,255,0.07); text-decoration:none; color:#fff;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-size:20px; color:#10e856;">👥</span>
+                <div>
+                    <div style="font-size:14px; font-weight:700;">Takım &amp; Üyeler</div>
+                    <div style="font-size:11.5px; color:#94a3b8;">Oyuncu kartları, kaptan atama ve grup üyeleri</div>
+                </div>
+            </div>
+            <span style="color:#64748b;">&gt;</span>
+        </a>
+
+        <button type="button" @onclick="() => duzenlemeAcik = !duzenlemeAcik"
+                style="width:100%; background:none; border:none; border-bottom:1px solid rgba(255,255,255,0.07); display:flex; align-items:center; justify-content:space-between; padding:13px 0; color:#fff; cursor:pointer; text-align:left;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-size:20px; color:#10e856;">👤</span>
+                <div>
+                    <div style="font-size:14px; font-weight:700;">Profil Bilgilerim</div>
+                    <div style="font-size:11.5px; color:#94a3b8;">Adını ve mevkini düzenle</div>
+                </div>
+            </div>
+            <span style="color:#64748b;">&gt;</span>
+        </button>
+
+        <button type="button" @onclick="SifreFormuAcKapat"
+                style="width:100%; background:none; border:none; border-bottom:1px solid rgba(255,255,255,0.07); display:flex; align-items:center; justify-content:space-between; padding:13px 0; color:#fff; cursor:pointer; text-align:left;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-size:20px; color:#fbbf24;">🔑</span>
+                <div>
+                    <div style="font-size:14px; font-weight:700;">Şifre Değiştir</div>
+                    <div style="font-size:11.5px; color:#94a3b8;">Hesap şifreni güncelle</div>
+                </div>
+            </div>
+            <span style="color:#64748b;">&gt;</span>
+        </button>
+
+        <button type="button" @onclick="CikisYap"
+                style="width:100%; background:none; border:none; display:flex; align-items:center; justify-content:space-between; padding:13px 0; color:#fff; cursor:pointer; text-align:left;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-size:20px; color:#f87171;">🚪</span>
+                <div>
+                    <div style="font-size:14px; font-weight:700; color:#fca5a5;">Çıkış Yap</div>
+                    <div style="font-size:11.5px; color:#94a3b8;">Hesabından çıkış yap</div>
+                </div>
+            </div>
+            <span style="color:#64748b;">&gt;</span>
+        </button>
+    </div>
+
+    @if (sifreDegistirAcik)
+    {
+        <div class="kx-card" style="border-color:rgba(251,191,36,0.55); margin-top:12px;">
+            <div class="kx-card-title" style="margin-bottom:10px; color:#fde047;">🔑 Şifre Değiştir</div>
+            @if (!string.IsNullOrEmpty(sifreHataMesaji))
+            {
+                <div style="background:rgba(239,68,68,0.16); border:1px solid #ef4444; color:#fca5a5; padding:8px 10px; border-radius:10px; font-size:12.5px; margin-bottom:10px;">
+                    @sifreHataMesaji
+                </div>
+            }
+            <input type="password" class="kx-input" placeholder="Mevcut Şifre" @bind="mevcutSifre" />
+            <input type="password" class="kx-input" placeholder="Yeni Şifre (en az 6 karakter)" @bind="yeniSifre" />
+            <input type="password" class="kx-input" placeholder="Yeni Şifre (Tekrar)" @bind="yeniSifreTekrar" />
+            <button type="button" class="kx-btn-neon-primary" disabled="@sifreIslemde" @onclick="SifreyiGuncelle">
+                @(sifreIslemde ? "Güncelleniyor..." : "Şifreyi Güncelle")
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private GrupUyesi? aktifUyelik;
+    private string gorunenAd = "Oyuncu";
+    private string secilenMevki = "Orta Saha";
+    private bool kalecideOynar = false;
+
+    private int toplamMac = 0;
+    private int galibiyetSayisi = 0;
+    private int maglubiyetSayisi = 0;
+    private List<(string Sonuc, string Takim, string Saha, string Skor)> sonMacFormu = new();
+    private int toplamGol = 0;
+    private int motmSayisi = 0;
+    private int oySayisi = 0;
+    private double ortalamaReyting = 0;
+
+    private bool duzenlemeAcik = false;
+    private bool sifreDegistirAcik = false;
+    private string mevcutSifre = "";
+    private string yeniSifre = "";
+    private string yeniSifreTekrar = "";
+    private string sifreHataMesaji = "";
+    private bool sifreIslemde = false;
+    private string bilgiMesaji = "";
+
+    private void SifreFormuAcKapat()
+    {
+        sifreDegistirAcik = !sifreDegistirAcik;
+        sifreHataMesaji = "";
+        mevcutSifre = "";
+        yeniSifre = "";
+        yeniSifreTekrar = "";
+    }
+
+    private async Task SifreyiGuncelle()
+    {
+        sifreHataMesaji = "";
+        if (string.IsNullOrWhiteSpace(mevcutSifre) || string.IsNullOrWhiteSpace(yeniSifre))
+        {
+            sifreHataMesaji = "Lütfen tüm şifre alanlarını doldur.";
+            return;
+        }
+        if (yeniSifre.Length < 6)
+        {
+            sifreHataMesaji = "Yeni şifre en az 6 karakter olmalıdır.";
+            return;
+        }
+        if (yeniSifre != yeniSifreTekrar)
+        {
+            sifreHataMesaji = "Yeni şifreler birbiriyle eşleşmiyor.";
+            return;
+        }
+
+        sifreIslemde = true;
+        try
+        {
+            var sonuc = await Oturum.SifreDegistirAsync(mevcutSifre, yeniSifre);
+            if (sonuc.Basarili)
+            {
+                bilgiMesaji = sonuc.Mesaj;
+                sifreDegistirAcik = false;
+                mevcutSifre = "";
+                yeniSifre = "";
+                yeniSifreTekrar = "";
+            }
+            else
+            {
+                sifreHataMesaji = sonuc.Mesaj;
+            }
+        }
+        finally
+        {
+            sifreIslemde = false;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Oturum.GirisYapildiMi)
+            await Oturum.OturumuYukleAsync();
+
+        if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+        {
+            Nav.NavigateTo("");
+            return;
+        }
+
+        aktifUyelik = await Db.GrupUyeleri
+            .Include(u => u.Grup)
+            .FirstOrDefaultAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+
+        if (aktifUyelik != null)
+        {
+            gorunenAd = !string.IsNullOrWhiteSpace(Oturum.AktifKullanici.AdSoyad)
+                ? Oturum.AktifKullanici.AdSoyad
+                : aktifUyelik.GorunenAd;
+            secilenMevki = string.IsNullOrEmpty(aktifUyelik.BirinciMevki) ? "Orta Saha" : aktifUyelik.BirinciMevki;
+            kalecideOynar = aktifUyelik.KalecideOynayabilir;
+
+            var katilimlar = await Db.MacKatilimlari
+                .Include(k => k.Mac)
+                .Where(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
+                .ToListAsync();
+
+            var oynananlar = katilimlar
+                .Where(k => k.Mac != null && k.Mac.Durum == "Oynandi")
+                .OrderByDescending(k => k.Mac!.Tarih)
+                .ToList();
+
+            toplamMac = oynananlar.Count;
+            toplamGol = katilimlar.Sum(k => k.Gol);
+            galibiyetSayisi = 0;
+            maglubiyetSayisi = 0;
+            sonMacFormu.Clear();
+
+            foreach (var k in oynananlar)
+            {
+                var mac = k.Mac!;
+                if (mac.SkorA.HasValue && mac.SkorB.HasValue && !string.IsNullOrEmpty(k.Takim))
+                {
+                    var kazandi = (k.Takim == "A" && mac.SkorA > mac.SkorB) || (k.Takim == "B" && mac.SkorB > mac.SkorA);
+                    var kaybetti = (k.Takim == "A" && mac.SkorA < mac.SkorB) || (k.Takim == "B" && mac.SkorB < mac.SkorA);
+
+                    if (kazandi)
+                    {
+                        galibiyetSayisi++;
+                        if (sonMacFormu.Count < 5)
+                            sonMacFormu.Add(("G", k.Takim, mac.SahaAdi, $"{mac.SkorA}-{mac.SkorB}"));
+                    }
+                    else if (kaybetti)
+                    {
+                        maglubiyetSayisi++;
+                        if (sonMacFormu.Count < 5)
+                            sonMacFormu.Add(("M", k.Takim, mac.SahaAdi, $"{mac.SkorA}-{mac.SkorB}"));
+                    }
+                }
+            }
+
+            var alinanPuanlar = await Db.OyuncuPuanlari
+                .Where(p => p.HedefUyeId == aktifUyelik.Id)
+                .ToListAsync();
+
+            var reytingOylari = alinanPuanlar.Where(p => p.Puan > 0).ToList();
+            oySayisi = reytingOylari.Count;
+            if (oySayisi > 0)
+            {
+                ortalamaReyting = reytingOylari.Average(p => p.Puan);
+            }
+            var motmAdayMacIdler = alinanPuanlar
+                .Where(p => p.MacinOyuncusuMu)
+                .Select(p => p.MacId)
+                .Distinct()
+                .ToList();
+
+            if (motmAdayMacIdler.Any())
+            {
+                var macMotmOylari = await Db.OyuncuPuanlari
+                    .Where(p => motmAdayMacIdler.Contains(p.MacId) && p.MacinOyuncusuMu)
+                    .ToListAsync();
+
+                motmSayisi = macMotmOylari
+                    .GroupBy(p => p.MacId)
+                    .Count(macGrubu =>
+                    {
+                        var adaylar = macGrubu
+                            .GroupBy(p => p.HedefUyeId)
+                            .Select(g => new { UyeId = g.Key, Oy = g.Count() })
+                            .ToList();
+                        if (!adaylar.Any()) return false;
+                        var maxOy = adaylar.Max(x => x.Oy);
+                        return adaylar.Any(x => x.UyeId == aktifUyelik.Id && x.Oy == maxOy);
+                    });
+            }
+            else
+            {
+                motmSayisi = 0;
+            }
+        }
+        else
+        {
+            gorunenAd = !string.IsNullOrWhiteSpace(Oturum.AktifKullanici.AdSoyad)
+                ? Oturum.AktifKullanici.AdSoyad
+                : (Oturum.AktifKullanici.UserName ?? "Oyuncu");
+        }
+    }
+
+    private async Task BilgileriKaydet()
+    {
+        if (Oturum.AktifKullanici == null || string.IsNullOrWhiteSpace(gorunenAd)) return;
+
+        var temizAd = gorunenAd.Trim();
+
+        var dbUser = await Db.Users.FindAsync(Oturum.AktifKullanici.Id);
+        if (dbUser != null)
+        {
+            dbUser.AdSoyad = temizAd;
+            Oturum.AktifKullanici.AdSoyad = temizAd;
+        }
+
+        if (aktifUyelik != null)
+        {
+            aktifUyelik.GorunenAd = temizAd;
+            aktifUyelik.BirinciMevki = secilenMevki;
+            aktifUyelik.KalecideOynayabilir = kalecideOynar;
+        }
+
+        await Db.SaveChangesAsync();
+        duzenlemeAcik = false;
+        bilgiMesaji = $"Profil bilgilerin güncellendi! Artık '{temizAd}' olarak görüneceksin.";
+    }
+
+    private async Task CikisYap()
+    {
+        await Oturum.CikisYapAsync();
+        Nav.NavigateTo("");
+    }
+
+    private string MevkiKisalt(string? mevki) => mevki switch
+    {
+        "Kaleci" => "KL",
+        "Defans" => "DF",
+        "Orta Saha" => "OS",
+        "Forvet" => "FV",
+        _ => "OS"
+    };
+
+    private string BasHarfler(string ad)
+    {
+        var parcalar = ad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parcalar.Length >= 2)
+            return $"{parcalar[0][0]}{parcalar[1][0]}".ToUpper();
+        return ad.Length >= 2 ? ad[..2].ToUpper() : ad.ToUpper();
+    }
+}

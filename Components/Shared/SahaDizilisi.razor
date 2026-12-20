@@ -1,0 +1,327 @@
+@using System.Globalization
+@using KadroX.Models
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@{
+    var siyahOrt = TakimA.Any() ? TakimA.Average(k => ReytingGetir(k).DengeReyting) : 0;
+    var maviOrt = TakimB.Any() ? TakimB.Average(k => ReytingGetir(k).DengeReyting) : 0;
+
+    var siyahKonumlar = KonumlariHesapla(TakimA, true);
+    var maviKonumlar = KonumlariHesapla(TakimB, false);
+    var ozelKonumVar = yerelKonumlar.Count > 0;
+    var aktifDuzenle = Duzenlenebilir && duzenlemeModu;
+}
+
+<div class="kx-pitch-header">
+    <div class="kx-pitch-team-pill siyah">
+        <span class="kx-pitch-dot siyah"></span>
+        <span>SİYAH</span>
+        <strong>@siyahOrt.ToString("0.0")</strong>
+    </div>
+    <span class="kx-pitch-vs">VS</span>
+    <div class="kx-pitch-team-pill mavi">
+        <strong>@maviOrt.ToString("0.0")</strong>
+        <span>MAVİ</span>
+        <span class="kx-pitch-dot mavi"></span>
+    </div>
+</div>
+
+@if (Duzenlenebilir)
+{
+    <div class="kx-pitch-toolbar">
+        <button type="button" class="kx-pitch-edit-btn @(duzenlemeModu ? "active" : "")"
+                @onclick="() => duzenlemeModu = !duzenlemeModu">
+            @(duzenlemeModu ? "✓ Düzenlemeyi Bitir" : "✋ Dizilişi Düzenle")
+        </button>
+        @if (duzenlemeModu || ozelKonumVar)
+        {
+            <button type="button" class="kx-pitch-reset-btn" @onclick="SifirlaTiklandi">
+                ↺ Sıfırla
+            </button>
+        }
+    </div>
+
+    @if (duzenlemeModu)
+    {
+        <div class="kx-pitch-hint">
+            🔒 Oyuncuları parmağınla veya fareyle sürükle — bu diziliş sadece senin cihazında saklanır, diğer oyuncular görmez.
+        </div>
+    }
+}
+
+<div @ref="sahaRef"
+     class="kx-pitch @(aktifDuzenle ? "editing" : "")"
+     data-editable="@(aktifDuzenle ? "true" : "false")"
+     aria-label="2D Saha Dizilişi">
+    <div class="kx-pitch-box-top"></div>
+    <div class="kx-pitch-box-bottom"></div>
+    <div class="kx-pitch-halfline"></div>
+    <div class="kx-pitch-center-circle"></div>
+
+    @foreach (var item in siyahKonumlar)
+    {
+        var oyuncu = item.Oyuncu;
+        var ad = OyuncuAdi(oyuncu);
+        var (gercek, _) = ReytingGetir(oyuncu);
+        <div @key="oyuncu.Id"
+             class="kx-pitch-player @(aktifDuzenle ? "draggable" : "")"
+             data-katilim-id="@oyuncu.Id"
+             data-team="A"
+             style="left:@(item.X.ToString("0.0", CultureInfo.InvariantCulture))%; top:@(item.Y.ToString("0.0", CultureInfo.InvariantCulture))%;">
+            <div class="kx-jersey kx-jersey-siyah">
+                <span>@BasHarfler(ad)</span>
+                @if (gercek.HasValue)
+                {
+                    <span class="kx-jersey-rating">@gercek.Value.ToString("0.0")</span>
+                }
+                @if (oyuncu.Gol > 0)
+                {
+                    <span class="kx-jersey-goal">⚽@oyuncu.Gol</span>
+                }
+            </div>
+            <span class="kx-pitch-name">@KisaAd(ad)</span>
+        </div>
+    }
+
+    @foreach (var item in maviKonumlar)
+    {
+        var oyuncu = item.Oyuncu;
+        var ad = OyuncuAdi(oyuncu);
+        var (gercek, _) = ReytingGetir(oyuncu);
+        <div @key="oyuncu.Id"
+             class="kx-pitch-player @(aktifDuzenle ? "draggable" : "")"
+             data-katilim-id="@oyuncu.Id"
+             data-team="B"
+             style="left:@(item.X.ToString("0.0", CultureInfo.InvariantCulture))%; top:@(item.Y.ToString("0.0", CultureInfo.InvariantCulture))%;">
+            <div class="kx-jersey kx-jersey-mavi">
+                <span>@BasHarfler(ad)</span>
+                @if (gercek.HasValue)
+                {
+                    <span class="kx-jersey-rating">@gercek.Value.ToString("0.0")</span>
+                }
+                @if (oyuncu.Gol > 0)
+                {
+                    <span class="kx-jersey-goal">⚽@oyuncu.Gol</span>
+                }
+            </div>
+            <span class="kx-pitch-name">@KisaAd(ad)</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int MacId { get; set; }
+    [Parameter] public List<MacKatilim> TakimA { get; set; } = new();
+    [Parameter] public List<MacKatilim> TakimB { get; set; } = new();
+    [Parameter] public Dictionary<int, double> Reytingler { get; set; } = new();
+    [Parameter] public bool Duzenlenebilir { get; set; } = false;
+
+    private class YerelKonum
+    {
+        public double X { get; set; }
+        public double Y { get; set; }
+    }
+
+    private ElementReference sahaRef;
+    private DotNetObjectReference<SahaDizilisi>? dotNetRef;
+    private Dictionary<int, (double X, double Y)> yerelKonumlar = new();
+    private int yuklenenMacId = -1;
+    private bool duzenlemeModu = false;
+    private bool jsBaglandi = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (MacId > 0 && yuklenenMacId != MacId)
+        {
+            yuklenenMacId = MacId;
+            try
+            {
+                var saved = await JS.InvokeAsync<Dictionary<string, YerelKonum>>("kadroxPitch.loadPositions", MacId);
+                yerelKonumlar.Clear();
+                if (saved != null)
+                {
+                    foreach (var kv in saved)
+                    {
+                        if (int.TryParse(kv.Key, out var id) && kv.Value != null)
+                            yerelKonumlar[id] = (kv.Value.X, kv.Value.Y);
+                    }
+                }
+                StateHasChanged();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        if (Duzenlenebilir && !jsBaglandi)
+        {
+            dotNetRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("kadroxPitch.attach", sahaRef, dotNetRef, MacId);
+                jsBaglandi = true;
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    [JSInvokable]
+    public void KonumGuncelleLocal(int katilimId, double x, double y)
+    {
+        yerelKonumlar[katilimId] = (Math.Round(Math.Clamp(x, 9.0, 91.0), 1), Math.Round(Math.Clamp(y, 8.0, 92.0), 1));
+    }
+
+    private async Task SifirlaTiklandi()
+    {
+        yerelKonumlar.Clear();
+        try
+        {
+            await JS.InvokeVoidAsync("kadroxPitch.clearPositions", MacId);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsBaglandi)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("kadroxPitch.detach", sahaRef);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+        dotNetRef?.Dispose();
+    }
+
+    private List<(MacKatilim Oyuncu, double X, double Y)> KonumlariHesapla(List<MacKatilim> takim, bool ustYari)
+    {
+        var sonuc = new List<(MacKatilim Oyuncu, double X, double Y)>();
+        var hatlar = HatlaraBol(takim);
+
+        var satirlar = ustYari
+            ? new List<List<MacKatilim>> { hatlar.Kaleci, hatlar.Defans, hatlar.OrtaSaha, hatlar.Forvet }.Where(r => r.Any()).ToList()
+            : new List<List<MacKatilim>> { hatlar.Forvet, hatlar.OrtaSaha, hatlar.Defans, hatlar.Kaleci }.Where(r => r.Any()).ToList();
+
+        var satirSayisi = satirlar.Count;
+        var yMin = ustYari ? 10.0 : 58.0;
+        var yMax = ustYari ? 41.0 : 90.0;
+
+        for (int r = 0; r < satirSayisi; r++)
+        {
+            var satir = satirlar[r];
+            var autoY = satirSayisi == 1
+                ? (yMin + yMax) / 2.0
+                : yMin + ((yMax - yMin) * r / (satirSayisi - 1));
+
+            for (int c = 0; c < satir.Count; c++)
+            {
+                var oyuncu = satir[c];
+                var autoX = Math.Clamp((c + 1) * 100.0 / (satir.Count + 1), 13.0, 87.0);
+
+                var ozelVar = yerelKonumlar.TryGetValue(oyuncu.Id, out var ozel);
+                var x = ozelVar ? Math.Clamp(ozel.X, 9.0, 91.0) : autoX;
+                var y = ozelVar
+                    ? Math.Clamp(ozel.Y, ustYari ? 8.0 : 56.0, ustYari ? 44.0 : 92.0)
+                    : autoY;
+
+                sonuc.Add((oyuncu, x, y));
+            }
+        }
+
+        return sonuc;
+    }
+
+    private (double? GercekReyting, double DengeReyting) ReytingGetir(MacKatilim k)
+    {
+        if (k.GrupUyesiId.HasValue && Reytingler.TryGetValue(k.GrupUyesiId.Value, out var ort))
+            return (ort, ort);
+
+        return (null, 6.0);
+    }
+
+    private (List<MacKatilim> Kaleci, List<MacKatilim> Defans, List<MacKatilim> OrtaSaha, List<MacKatilim> Forvet) HatlaraBol(List<MacKatilim> takim)
+    {
+        var kaleci = new List<MacKatilim>();
+        var defans = new List<MacKatilim>();
+        var ortaSaha = new List<MacKatilim>();
+        var forvet = new List<MacKatilim>();
+        var kalanlar = new List<MacKatilim>();
+
+        foreach (var k in takim)
+        {
+            var mevki = k.GrupUyesi?.BirinciMevki;
+            if (mevki == "Kaleci")
+                kaleci.Add(k);
+            else
+                kalanlar.Add(k);
+        }
+
+        if (!kaleci.Any())
+        {
+            var yedekKaleci = kalanlar.FirstOrDefault(k => k.GrupUyesi?.KalecideOynayabilir == true);
+            if (yedekKaleci != null)
+            {
+                kaleci.Add(yedekKaleci);
+                kalanlar.Remove(yedekKaleci);
+            }
+        }
+
+        var belirsizler = new List<MacKatilim>();
+        foreach (var k in kalanlar)
+        {
+            switch (k.GrupUyesi?.BirinciMevki)
+            {
+                case "Defans":
+                    defans.Add(k);
+                    break;
+                case "Orta Saha":
+                    ortaSaha.Add(k);
+                    break;
+                case "Forvet":
+                    forvet.Add(k);
+                    break;
+                default:
+                    belirsizler.Add(k);
+                    break;
+            }
+        }
+
+        foreach (var k in belirsizler)
+        {
+            var min = Math.Min(defans.Count, Math.Min(ortaSaha.Count, forvet.Count));
+            if (defans.Count == min) defans.Add(k);
+            else if (ortaSaha.Count == min) ortaSaha.Add(k);
+            else forvet.Add(k);
+        }
+
+        return (kaleci, defans, ortaSaha, forvet);
+    }
+
+    private static string OyuncuAdi(MacKatilim k) =>
+        k.GrupUyesi?.GorunenAd ?? k.MisafirAdi ?? "Oyuncu";
+
+    private static string KisaAd(string ad)
+    {
+        var parcalar = ad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parcalar.Length > 0 ? parcalar[0] : ad;
+    }
+
+    private static string BasHarfler(string ad)
+    {
+        var parcalar = ad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parcalar.Length >= 2)
+            return $"{parcalar[0][0]}{parcalar[1][0]}".ToUpper();
+        return ad.Length >= 2 ? ad[..2].ToUpper() : ad.ToUpper();
+    }
+}

@@ -1,0 +1,105 @@
+using KadroX.Components;
+using KadroX.Data;
+using KadroX.Models;
+using KadroX.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+var connectionString = Environment.GetEnvironmentVariable("DATABASE_URL")
+    ?? builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? "Server=(localdb)\\mssqllocaldb;Database=KadroXDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(connectionString));
+
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 6;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+    })
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.AddScoped<OturumService>();
+builder.Services.AddScoped<DemoVeriService>();
+builder.Services.AddScoped<GrupYonetimService>();
+builder.Services.AddSingleton<DogrulamaKoduService>();
+builder.Services.AddScoped<EmailService>();
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        if (db.Database.GetMigrations().Any())
+        {
+            db.Database.Migrate();
+        }
+        else
+        {
+            db.Database.EnsureCreated();
+        }
+
+        db.Database.ExecuteSqlRaw(@"
+            IF OBJECT_ID(N'[Maclar]', N'U') IS NOT NULL AND COL_LENGTH(N'Maclar', N'Kontenjan') IS NULL
+                ALTER TABLE [Maclar] ADD [Kontenjan] int NOT NULL CONSTRAINT [DF_Maclar_Kontenjan] DEFAULT 14;
+            IF OBJECT_ID(N'[MacKatilimlari]', N'U') IS NOT NULL
+            BEGIN
+                IF COL_LENGTH(N'MacKatilimlari', N'SahaX') IS NULL
+                    ALTER TABLE [MacKatilimlari] ADD [SahaX] float NULL;
+                IF COL_LENGTH(N'MacKatilimlari', N'SahaY') IS NULL
+                    ALTER TABLE [MacKatilimlari] ADD [SahaY] float NULL;
+                IF COL_LENGTH(N'MacKatilimlari', N'KatilimZamani') IS NULL
+                    ALTER TABLE [MacKatilimlari] ADD [KatilimZamani] datetime2 NULL;
+            END");
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "Veritabanı başlangıç bağlantısı kurulamadı. Uygulama SQL Server olmadan başlatılıyor.");
+    }
+}
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
+
+var contentTypeProvider = new FileExtensionContentTypeProvider();
+contentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = contentTypeProvider,
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.File.Name.Equals("manifest.json", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.ContentType = "application/manifest+json; charset=utf-8";
+        }
+        else if (ctx.File.Name.Equals("service-worker.js", StringComparison.OrdinalIgnoreCase))
+        {
+            ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+});
+
+app.UseAntiforgery();
+
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+
+app.Run();

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#020a05" />
+    <title>KadroX - Çevrimdışı</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: #020a05;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            text-align: center;
+        }
+        .card {
+            max-width: 360px;
+            width: 100%;
+            background: rgba(6, 26, 14, 0.9);
+            border: 1px solid rgba(16, 232, 86, 0.35);
+            border-radius: 18px;
+            padding: 28px 20px;
+        }
+        h1 { margin: 12px 0 8px; font-size: 22px; }
+        p { margin: 0 0 20px; color: #94a3b8; font-size: 13.5px; }
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            background: #10e856;
+            color: #020a05;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div style="font-size: 42px;">📡</div>
+        <h1>İnternet Bağlantısı Yok</h1>
+        <p>KadroX sunucusuna şu anda ulaşılamıyor. Bağlantını kontrol edip tekrar dene.</p>
+        <button type="button" onclick="location.reload()">Tekrar Dene</button>
+    </div>
+</body>
+</html>

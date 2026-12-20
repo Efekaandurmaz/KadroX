@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" rx="28" fill="#050706" stroke="#1f2b23" stroke-width="2" />
+
+  <!-- X forward-slash bar (drawn behind K's lower leg) -->
+  <polygon points="99,32 116,32 77,96 60,96" fill="#10e856" />
+
+  <!-- Black knockout halo behind K arms for clean woven interlock -->
+  <polygon points="26,56 41,32 58,32 41.5,58.4 65,96 48,96 32,70.4 26,79"
+           fill="#050706" stroke="#050706" stroke-width="5" stroke-linejoin="miter" />
+
+  <!-- K glyph (crisp white) -->
+  <polygon points="12,32 26,32 26,96 12,96" fill="#ffffff" />
+  <polygon points="26,56 41,32 58,32 41.5,58.4 65,96 48,96 32,70.4 26,79" fill="#ffffff" />
+
+  <!-- X backslash bar (drawn on top, unbroken vibrant neon green) -->
+  <polygon points="60,32 77,32 116,96 99,96" fill="#10e856" />
+</svg>

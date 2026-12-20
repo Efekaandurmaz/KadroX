@@ -1,0 +1,226 @@
+@page "/sifremi-unuttum"
+@inject KadroX.Services.OturumService Oturum
+@inject KadroX.Services.DogrulamaKoduService KodServisi
+@inject KadroX.Services.EmailService EmailServisi
+@inject NavigationManager Nav
+
+<div class="kx-dashboard">
+    <div class="kx-topbar">
+        <a href="giris" class="kx-topbar-brand" style="text-decoration:none; color:#fff;">
+            <img src="images/logo.png?v=4" alt="KadroX" class="kx-logo-nav" />
+            <span>Kadro<strong class="kx-neon-x">X</strong></span>
+        </a>
+    </div>
+
+    <div class="kx-card" style="margin-top:20px; padding:24px 18px;">
+        <div style="text-align:center; margin-bottom:20px;">
+            <img src="images/logo.png?v=4" alt="KadroX" class="kx-logo-auth" />
+            <h1 style="margin:0 0 4px; font-size:23px; font-weight:900; color:#fff;">
+                @(adim == 3 ? "Şifren Yenilendi!" : "Şifremi Unuttum")
+            </h1>
+            <p style="margin:0; font-size:13px; color:#94a3b8;">
+                @(adim == 1
+                    ? "Kayıtlı Gmail adresini yaz, 6 haneli sıfırlama kodu gönderelim."
+                    : adim == 2
+                        ? $"{email} adresine gönderilen kodu ve yeni şifreni gir."
+                        : "Artık yeni şifrenle giriş yapabilirsin.")
+            </p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(hataMesaji))
+        {
+            <div style="background:rgba(239,68,68,0.16); border:1px solid #ef4444; color:#fca5a5; padding:10px 12px; border-radius:10px; font-size:12.5px; margin-bottom:14px;">
+                @hataMesaji
+            </div>
+        }
+
+        @if (!string.IsNullOrEmpty(bilgiMesaji))
+        {
+            <div style="background:rgba(16,232,86,0.14); border:1px solid #10e856; color:#86efac; padding:10px 12px; border-radius:10px; font-size:12.5px; margin-bottom:14px;">
+                @bilgiMesaji
+            </div>
+        }
+
+        @if (adim == 1)
+        {
+            <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">Kayıtlı Gmail / E-posta</label>
+            <input type="email" class="kx-input" placeholder="ornek@gmail.com" @bind="email" />
+
+            <button type="button" class="kx-btn-neon-primary" disabled="@yukleniyor" @onclick="KodGonder" style="margin-top:4px; margin-bottom:10px;">
+                @(yukleniyor ? "Kod gönderiliyor..." : "📧 Sıfırlama Kodu Gönder")
+            </button>
+
+            <a href="giris" class="kx-btn-neon-outline">← Giriş Ekranına Dön</a>
+        }
+        else if (adim == 2)
+        {
+            @if (!string.IsNullOrEmpty(testModuKodu))
+            {
+                <div style="background:rgba(251,191,36,0.14); border:1px dashed rgba(251,191,36,0.6); color:#fde68a; padding:10px 12px; border-radius:12px; font-size:12px; text-align:center; margin-bottom:14px;">
+                    <div>Test Modu (Gmail SMTP henüz girilmedi):</div>
+                    <strong style="font-size:22px; letter-spacing:6px; color:#fde047;">@testModuKodu</strong>
+                </div>
+            }
+
+            <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px; text-align:center;">6 Haneli Sıfırlama Kodu</label>
+            <input type="text"
+                   inputmode="numeric"
+                   maxlength="6"
+                   class="kx-input"
+                   placeholder="123456"
+                   @bind="girilenKod"
+                   style="text-align:center; font-size:24px; font-weight:900; letter-spacing:8px; font-family:monospace;" />
+
+            <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">Yeni Şifre (en az 6 karakter)</label>
+            <input type="password" class="kx-input" placeholder="••••••" @bind="yeniSifre" />
+
+            <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">Yeni Şifre Tekrar</label>
+            <input type="password" class="kx-input" placeholder="••••••" @bind="yeniSifreTekrar" />
+
+            <button type="button" class="kx-btn-neon-primary" disabled="@yukleniyor" @onclick="SifreyiYenile" style="margin-top:4px; margin-bottom:10px;">
+                @(yukleniyor ? "Yenileniyor..." : "✓ Şifreyi Yenile")
+            </button>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <a href="giris" class="kx-subtle-link-btn" style="text-decoration:none;">← Giriş Ekranı</a>
+                <button type="button" class="kx-subtle-link-btn" style="color:#4ade80;" disabled="@yukleniyor" @onclick="TekrarKodGonder">
+                    🔄 Tekrar Kod Gönder
+                </button>
+            </div>
+        }
+        else
+        {
+            <a href="giris" class="kx-btn-neon-primary">Giriş Yap</a>
+        }
+    </div>
+</div>
+
+@code {
+    private int adim = 1;
+    private string email = "";
+    private string girilenKod = "";
+    private string yeniSifre = "";
+    private string yeniSifreTekrar = "";
+    private string? testModuKodu;
+    private string hataMesaji = "";
+    private string bilgiMesaji = "";
+    private bool yukleniyor = false;
+
+    private async Task KodGonder()
+    {
+        hataMesaji = "";
+        bilgiMesaji = "";
+        testModuKodu = null;
+
+        var temizEmail = email.Trim();
+        if (string.IsNullOrWhiteSpace(temizEmail) || !temizEmail.Contains('@'))
+        {
+            hataMesaji = "Lütfen geçerli bir e-posta (Gmail) adresi gir.";
+            return;
+        }
+
+        yukleniyor = true;
+        try
+        {
+            if (!await Oturum.EmailKayitliMiAsync(temizEmail))
+            {
+                hataMesaji = "Bu e-posta adresine kayıtlı bir hesap bulunamadı.";
+                return;
+            }
+
+            await KodUretVeYollaAsync(temizEmail);
+        }
+        finally
+        {
+            yukleniyor = false;
+        }
+    }
+
+    private async Task TekrarKodGonder()
+    {
+        hataMesaji = "";
+        bilgiMesaji = "";
+        yukleniyor = true;
+        try
+        {
+            await KodUretVeYollaAsync(email.Trim());
+        }
+        finally
+        {
+            yukleniyor = false;
+        }
+    }
+
+    private async Task KodUretVeYollaAsync(string temizEmail)
+    {
+        var kodSonuc = KodServisi.KodOlustur("sifre", temizEmail);
+        if (!kodSonuc.Basarili || string.IsNullOrEmpty(kodSonuc.Kod))
+        {
+            hataMesaji = kodSonuc.Hata ?? "Kod oluşturulamadı.";
+            return;
+        }
+
+        var gonderim = await EmailServisi.DogrulamaKoduGonderAsync(
+            temizEmail,
+            kodSonuc.Kod,
+            "KadroX Şifre Sıfırlama Kodu",
+            "Şifreni sıfırlamak için aşağıdaki 6 haneli kodu gir:");
+
+        if (!gonderim.Basarili)
+        {
+            hataMesaji = gonderim.Mesaj;
+            return;
+        }
+
+        testModuKodu = gonderim.TestModu ? kodSonuc.Kod : null;
+        bilgiMesaji = gonderim.TestModu
+            ? "Test Modu aktif: kod aşağıda gösteriliyor."
+            : gonderim.Mesaj;
+        girilenKod = "";
+        adim = 2;
+    }
+
+    private async Task SifreyiYenile()
+    {
+        hataMesaji = "";
+        bilgiMesaji = "";
+
+        if (string.IsNullOrWhiteSpace(yeniSifre) || yeniSifre.Length < 6)
+        {
+            hataMesaji = "Yeni şifre en az 6 karakter olmalıdır.";
+            return;
+        }
+
+        if (yeniSifre != yeniSifreTekrar)
+        {
+            hataMesaji = "Yeni şifreler birbiriyle eşleşmiyor.";
+            return;
+        }
+
+        var dogrulama = KodServisi.KoduDogrula("sifre", email.Trim(), girilenKod);
+        if (!dogrulama.Basarili)
+        {
+            hataMesaji = dogrulama.Hata ?? "Kod doğrulanamadı.";
+            return;
+        }
+
+        yukleniyor = true;
+        try
+        {
+            var sonuc = await Oturum.SifreSifirlaKodlaAsync(email.Trim(), yeniSifre);
+            if (sonuc.Basarili)
+            {
+                bilgiMesaji = sonuc.Mesaj;
+                adim = 3;
+            }
+            else
+            {
+                hataMesaji = sonuc.Mesaj;
+            }
+        }
+        finally
+        {
+            yukleniyor = false;
+        }
+    }
+}

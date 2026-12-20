@@ -34,11 +34,27 @@ window.kadroxPitch = (function () {
         } catch (_) { }
     }
 
+    function vibrate(ms) {
+        if (navigator && typeof navigator.vibrate === 'function') {
+            try {
+                navigator.vibrate(ms);
+            } catch (_) { }
+        }
+    }
+
     function attach(el, dotNetRef, macId) {
         if (!el) return;
         detach(el);
 
         let active = null;
+        let rafId = null;
+
+        function applyPosition() {
+            rafId = null;
+            if (!active) return;
+            active.playerEl.style.left = active.x.toFixed(1) + '%';
+            active.playerEl.style.top = active.y.toFixed(1) + '%';
+        }
 
         function onPointerDown(e) {
             if (el.dataset.editable !== 'true') return;
@@ -46,10 +62,12 @@ window.kadroxPitch = (function () {
             if (!playerEl || !el.contains(playerEl)) return;
 
             e.preventDefault();
+            e.stopPropagation();
 
             const rect = el.getBoundingClientRect();
             const team = playerEl.dataset.team === 'B' ? 'B' : 'A';
             const katilimId = parseInt(playerEl.dataset.katilimId, 10);
+            const isTouch = e.pointerType === 'touch';
 
             active = {
                 pointerId: e.pointerId,
@@ -57,11 +75,17 @@ window.kadroxPitch = (function () {
                 rect: rect,
                 team: team,
                 katilimId: katilimId,
+                isTouch: isTouch,
                 x: parseFloat(playerEl.style.left) || 50,
                 y: parseFloat(playerEl.style.top) || (team === 'A' ? 25 : 75)
             };
 
             playerEl.classList.add('dragging');
+            if (isTouch) {
+                playerEl.classList.add('touch-drag');
+                vibrate(10);
+            }
+
             try {
                 playerEl.setPointerCapture(e.pointerId);
             } catch (_) { }
@@ -70,6 +94,7 @@ window.kadroxPitch = (function () {
         function onPointerMove(e) {
             if (!active || e.pointerId !== active.pointerId) return;
             e.preventDefault();
+            e.stopPropagation();
 
             const rect = active.rect;
             if (rect.width <= 0 || rect.height <= 0) return;
@@ -83,23 +108,36 @@ window.kadroxPitch = (function () {
             active.x = clamp(rawX, 9, 91);
             active.y = clamp(rawY, minY, maxY);
 
-            active.playerEl.style.left = active.x.toFixed(1) + '%';
-            active.playerEl.style.top = active.y.toFixed(1) + '%';
+            if (rafId === null) {
+                rafId = requestAnimationFrame(applyPosition);
+            }
         }
 
         function finishDrag(e) {
             if (!active || (e && e.pointerId !== active.pointerId)) return;
 
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+
             const current = active;
             active = null;
 
-            current.playerEl.classList.remove('dragging');
+            const finalX = Math.round(current.x * 10) / 10;
+            const finalY = Math.round(current.y * 10) / 10;
+
+            current.playerEl.style.left = finalX.toFixed(1) + '%';
+            current.playerEl.style.top = finalY.toFixed(1) + '%';
+            current.playerEl.classList.remove('dragging', 'touch-drag');
+
+            if (current.isTouch) {
+                vibrate(6);
+            }
+
             try {
                 current.playerEl.releasePointerCapture(current.pointerId);
             } catch (_) { }
-
-            const finalX = Math.round(current.x * 10) / 10;
-            const finalY = Math.round(current.y * 10) / 10;
 
             if (!Number.isNaN(current.katilimId)) {
                 savePosition(macId, current.katilimId, finalX, finalY);

@@ -17,12 +17,7 @@
         </div>
     </div>
 
-    @if (!string.IsNullOrEmpty(bilgiMesaji))
-    {
-        <div style="background:rgba(16,232,86,0.16); border:1px solid #10e856; color:#86efac; padding:10px 14px; border-radius:12px; font-size:13px; margin-bottom:14px;">
-            @bilgiMesaji
-        </div>
-    }
+    <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
     @if (aktifGrup == null)
     {

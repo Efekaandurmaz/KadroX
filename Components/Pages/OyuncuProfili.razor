@@ -17,12 +17,7 @@
         </div>
     </div>
 
-    @if (!string.IsNullOrEmpty(bilgiMesaji))
-    {
-        <div style="background:rgba(16,232,86,0.16); border:1px solid #10e856; color:#86efac; padding:10px 14px; border-radius:12px; font-size:13px; margin-bottom:14px;">
-            @bilgiMesaji
-        </div>
-    }
+    <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
     @if (hedefUye == null)
     {
@@ -35,65 +30,22 @@
     }
     else
     {
-        var kartSeviyesi = oySayisi == 0
-            ? "tier-silver"
-            : ortalamaReyting >= 8.5
-                ? "tier-gold"
-                : ortalamaReyting >= 7.0
-                    ? "tier-neon"
-                    : "tier-silver";
-        var golOrt = toplamMac > 0 ? ((double)toplamGol / toplamMac).ToString("0.0") : "0.0";
-        var rolIkon = hedefUye.Rol == "Kurucu" ? "👑" : (hedefUye.Rol == "Kaptan" ? "⭐" : "🛡️");
         var mevkiAd = string.IsNullOrEmpty(hedefUye.BirinciMevki) ? "Orta Saha" : hedefUye.BirinciMevki;
         var sonucluMac = galibiyetSayisi + maglubiyetSayisi;
         var kazanmaYuzdesi = sonucluMac > 0 ? (int)Math.Round((double)galibiyetSayisi * 100.0 / sonucluMac) : 0;
         var hedefKisaAd = hedefUye.GorunenAd.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? hedefUye.GorunenAd;
 
-        <div class="kx-fifa-card @kartSeviyesi">
-            <div class="kx-fifa-top">
-                <div class="kx-fifa-ovr-col">
-                    <div class="kx-fifa-ovr">@(oySayisi > 0 ? ortalamaReyting.ToString("0.0") : "—")</div>
-                    <div class="kx-fifa-pos">@MevkiKisalt(mevkiAd)</div>
-                    <div class="kx-fifa-role-icon" title="@hedefUye.Rol">@rolIkon</div>
-                </div>
-                <div class="kx-fifa-center-col">
-                    <div class="kx-fifa-avatar">@BasHarfler(hedefUye.GorunenAd)</div>
-                    <div class="kx-fifa-chips">
-                        <span class="kx-fifa-pill">@(hedefUye.Grup?.Ad ?? "Takım")</span>
-                        @if (hedefUye.KalecideOynayabilir)
-                        {
-                            <span class="kx-fifa-pill gk">🧤 Kaleye Geçebilir</span>
-                        }
-                    </div>
-                </div>
-            </div>
-
-            <div class="kx-fifa-name-wrap">
-                <div class="kx-fifa-name">@hedefUye.GorunenAd</div>
-                <div class="kx-fifa-sub">
-                    @mevkiAd • @hedefUye.Rol • @oySayisi oy
-                </div>
-            </div>
-
-            <div class="kx-fifa-stats">
-                <div class="kx-fifa-stat">
-                    <span class="kx-fifa-stat-val">@toplamMac</span>
-                    <span class="kx-fifa-stat-lbl">MAÇ</span>
-                </div>
-                <div class="kx-fifa-stat">
-                    <span class="kx-fifa-stat-val green">@toplamGol</span>
-                    <span class="kx-fifa-stat-lbl">GOL</span>
-                </div>
-                <div class="kx-fifa-stat">
-                    <span class="kx-fifa-stat-val gold">@motmSayisi</span>
-                    <span class="kx-fifa-stat-lbl">MAÇIN OYUNCUSU</span>
-                </div>
-                <div class="kx-fifa-stat">
-                    <span class="kx-fifa-stat-val purple">@golOrt</span>
-                    <span class="kx-fifa-stat-lbl">G/M</span>
-                </div>
-            </div>
-        </div>
+        <FifaOyuncuKarti Ad="@hedefUye.GorunenAd"
+                         Mevki="@mevkiAd"
+                         MevkiKisa="@MevkiKisalt(mevkiAd)"
+                         Rol="@hedefUye.Rol"
+                         TakimAdi="@(hedefUye.Grup?.Ad ?? "Takım")"
+                         KalecideOynayabilir="@hedefUye.KalecideOynayabilir"
+                         OrtalamaReyting="@ortalamaReyting"
+                         OySayisi="@oySayisi"
+                         ToplamMac="@toplamMac"
+                         ToplamGol="@toplamGol"
+                         MotmSayisi="@motmSayisi" />
 
         <div class="kx-card kx-record-card">
             <div class="kx-card-header" style="margin-bottom:10px;">

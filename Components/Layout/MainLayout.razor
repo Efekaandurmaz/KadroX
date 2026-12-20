@@ -1,15 +1,18 @@
 @inherits LayoutComponentBase
-@implements IDisposable
+@implements IAsyncDisposable
 @inject KadroX.Services.OturumService Oturum
+@inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <div class="kx-shell">
-    <main class="kx-main">
+    <main @ref="mainRef" class="kx-main">
         @Body
     </main>
 
     @if (Oturum.GirisYapildiMi)
     {
-        <nav class="kx-bottom-nav" aria-label="Ana menü">
+        <nav @ref="navRef" class="kx-bottom-nav" style="--kx-tab-index: @activeTabIndex;" aria-label="Ana menü">
+            <div class="kx-nav-slider" aria-hidden="true"></div>
             <NavLink href="" Match="NavLinkMatch.All" class="kx-nav-item">
                 <span class="kx-nav-icon">🏠</span>
                 <span>Ana Sayfa</span>
@@ -37,9 +40,86 @@
 </div>
 
 @code {
+    private ElementReference mainRef;
+    private ElementReference navRef;
+    private DotNetObjectReference<MainLayout>? dotNetRef;
+
+    private int activeTabIndex = 0;
+    private bool swipeEnabled = true;
+    private bool navJsAttached = false;
+    private bool pendingSync = false;
+    private int pendingDirection = 0;
+
     protected override void OnInitialized()
     {
+        RouteDurumunuGuncelle(ilkYukleme: true);
         Oturum.OnChange += HandleOturumDegisti;
+        Nav.LocationChanged += HandleLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (Oturum.GirisYapildiMi && !navJsAttached)
+            {
+                dotNetRef ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("kadroxNav.attach", mainRef, navRef, dotNetRef, activeTabIndex, swipeEnabled);
+                navJsAttached = true;
+                pendingSync = false;
+                pendingDirection = 0;
+            }
+            else if (!Oturum.GirisYapildiMi && navJsAttached)
+            {
+                await JS.InvokeVoidAsync("kadroxNav.detach", mainRef);
+                navJsAttached = false;
+            }
+            else if (Oturum.GirisYapildiMi && navJsAttached && pendingSync)
+            {
+                await JS.InvokeVoidAsync("kadroxNav.syncTab", navRef, mainRef, activeTabIndex, swipeEnabled, pendingDirection);
+                pendingSync = false;
+                pendingDirection = 0;
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
+
+    private void RouteDurumunuGuncelle(bool ilkYukleme = false)
+    {
+        var relative = Nav.ToBaseRelativePath(Nav.Uri);
+        var qIdx = relative.IndexOfAny(['?', '#']);
+        if (qIdx >= 0) relative = relative[..qIdx];
+        relative = relative.Trim('/').ToLowerInvariant();
+
+        var (yeniIndex, isRoot) = relative switch
+        {
+            "" => (0, true),
+            "maclar" => (1, true),
+            "siralamalar" => (2, true),
+            "profil" => (3, true),
+            _ when relative.StartsWith("oyuncu") || relative.StartsWith("takim") => (3, false),
+            _ => (activeTabIndex, false)
+        };
+
+        if (!ilkYukleme && yeniIndex != activeTabIndex)
+        {
+            pendingDirection = Math.Sign(yeniIndex - activeTabIndex);
+        }
+
+        activeTabIndex = yeniIndex;
+        swipeEnabled = isRoot;
+        pendingSync = true;
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        RouteDurumunuGuncelle();
+        _ = InvokeAsync(StateHasChanged);
     }
 
     private void HandleOturumDegisti()
@@ -47,8 +127,38 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose()
+    [JSInvokable]
+    public void SekmeyeGit(int index)
+    {
+        var hedef = index switch
+        {
+            0 => "",
+            1 => "maclar",
+            2 => "siralamalar",
+            3 => "profil",
+            _ => ""
+        };
+        Nav.NavigateTo(hedef);
+    }
+
+    public async ValueTask DisposeAsync()
     {
         Oturum.OnChange -= HandleOturumDegisti;
+        Nav.LocationChanged -= HandleLocationChanged;
+
+        if (navJsAttached)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("kadroxNav.detach", mainRef);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+        dotNetRef?.Dispose();
     }
 }

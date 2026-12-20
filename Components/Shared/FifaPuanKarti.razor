@@ -1,0 +1,125 @@
+@namespace KadroX.Components.Shared
+
+@{
+    var bazDeger = SecilenPuan.HasValue ? (double)SecilenPuan.Value : (SezonReytingi ?? 7.0);
+    var kartSeviyesi = Math.Round(bazDeger, 1) >= 8.5
+        ? "tier-gold"
+        : Math.Round(bazDeger, 1) >= 7.0
+            ? "tier-neon"
+            : "tier-silver";
+
+    var rolIkon = Rol == "Kurucu" ? "👑" : (Rol == "Kaptan" ? "⭐" : "🛡️");
+
+    var (bgTop, bgMid, bgBot, strokeStart, strokeEnd, rayColor) = kartSeviyesi switch
+    {
+        "tier-gold" => ("#33280a", "#14190a", "#041209", "#fde047", "#ca8a04", "rgba(251,191,36,0.22)"),
+        "tier-silver" => ("#1f2d36", "#0b1a18", "#04100b", "#cbd5e1", "#64748b", "rgba(203,213,225,0.16)"),
+        _ => ("#0c3b20", "#052212", "#020e07", "#4ade80", "#10e856", "rgba(16,232,86,0.2)")
+    };
+
+    const string shieldPath = "M 160,4 C 210,4 248,12 270,22 Q 277,48 314,52 L 314,348 C 314,384 232,394 160,416 C 88,394 6,384 6,348 L 6,52 Q 43,48 50,22 C 72,12 110,4 160,4 Z";
+    const string innerPath = "M 160,13 C 205,13 241,20 262,29 Q 269,55 304,59 L 304,343 C 304,375 228,385 160,406 C 92,385 16,375 16,343 L 16,59 Q 51,55 58,29 C 79,20 115,13 160,13 Z";
+    var gosterilenPuan = SecilenPuan.HasValue
+        ? SecilenPuan.Value.ToString()
+        : (SezonReytingi.HasValue ? SezonReytingi.Value.ToString("0.0") : "—");
+    var puanEtiketi = SecilenPuan.HasValue ? "⭐ Verdiğin" : (SezonReytingi.HasValue ? "Sezon Ort." : "Yeni");
+}
+
+<div class="kx-fifa-rate-shield @kartSeviyesi">
+    <svg class="kx-fifa-shield-svg" viewBox="0 0 320 420" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+            <clipPath id="kx-rclip-@uid">
+                <path d="@shieldPath" />
+            </clipPath>
+            <linearGradient id="kx-rbg-@uid" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="@bgTop" />
+                <stop offset="52%" stop-color="@bgMid" />
+                <stop offset="100%" stop-color="@bgBot" />
+            </linearGradient>
+            <linearGradient id="kx-rstroke-@uid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="@strokeStart" />
+                <stop offset="55%" stop-color="@strokeEnd" />
+                <stop offset="100%" stop-color="@strokeStart" />
+            </linearGradient>
+            <linearGradient id="kx-rshimmer-@uid" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="rgba(255,255,255,0)" />
+                <stop offset="45%" stop-color="rgba(255,255,255,0.16)" />
+                <stop offset="52%" stop-color="rgba(255,255,255,0.28)" />
+                <stop offset="60%" stop-color="rgba(255,255,255,0.12)" />
+                <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+            </linearGradient>
+            <radialGradient id="kx-rglow-@uid" cx="55%" cy="32%" r="55%">
+                <stop offset="0%" stop-color="@rayColor" />
+                <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+            </radialGradient>
+        </defs>
+
+        <path d="@shieldPath" fill="url(#kx-rbg-@uid)" />
+
+        <g clip-path="url(#kx-rclip-@uid)">
+            <ellipse cx="165" cy="135" rx="140" ry="118" fill="url(#kx-rglow-@uid)" />
+
+            <path d="M 10,275 Q 145,190 192,8 L 210,8 Q 158,200 10,288 Z" fill="@rayColor" opacity="0.52" />
+            <path d="M 10,288 Q 168,205 240,12 L 254,14 Q 184,212 10,298 Z" fill="@rayColor" opacity="0.34" />
+            <path d="M 48,300 Q 202,216 286,28 L 298,38 Q 214,224 76,300 Z" fill="@rayColor" opacity="0.26" />
+            <path d="M 118,300 Q 232,232 314,98 L 314,120 Q 240,240 144,300 Z" fill="@rayColor" opacity="0.2" />
+
+            <line x1="22" y1="274" x2="298" y2="274" stroke="@strokeStart" stroke-width="1.4" opacity="0.34" />
+
+            <rect class="kx-fifa-shimmer-beam" x="-160" y="-60" width="120" height="540" fill="url(#kx-rshimmer-@uid)" />
+        </g>
+
+        <path d="@innerPath" fill="none" stroke="@strokeStart" stroke-width="1.2" opacity="0.26" />
+        <path d="@shieldPath" fill="none" stroke="url(#kx-rstroke-@uid)" stroke-width="4" />
+    </svg>
+
+    <div class="kx-fifa-rate-content">
+        <div class="kx-rate-shield-top">
+            <div class="kx-rate-shield-ovr-col">
+                <span class="kx-rate-shield-ovr">@gosterilenPuan</span>
+                <span class="kx-mini-pos">@MevkiKisa</span>
+                <span class="kx-mini-role" title="@Rol">@rolIkon</span>
+            </div>
+            <div class="kx-rate-shield-avatar">@BasHarfler(Ad)</div>
+        </div>
+
+        <div class="kx-rate-shield-name">@Ad</div>
+
+        <div class="kx-rate-shield-meta">
+            @if (Takim == "A")
+            {
+                <span class="kx-rate-ctx-pill siyah">⚫ Siyah</span>
+            }
+            else if (Takim == "B")
+            {
+                <span class="kx-rate-ctx-pill mavi">🔵 Mavi</span>
+            }
+            @if (MacGolu > 0)
+            {
+                <span class="kx-rate-ctx-pill goal">⚽ @MacGolu Gol</span>
+            }
+        </div>
+        <div class="kx-rate-shield-tag">@puanEtiketi</div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Ad { get; set; } = "";
+    [Parameter] public string MevkiKisa { get; set; } = "OS";
+    [Parameter] public string Rol { get; set; } = "Oyuncu";
+    [Parameter] public string? Takim { get; set; }
+    [Parameter] public int MacGolu { get; set; }
+    [Parameter] public double? SezonReytingi { get; set; }
+    [Parameter] public int? SecilenPuan { get; set; }
+
+    private readonly string uid = Guid.NewGuid().ToString("N")[..8];
+
+    private static string BasHarfler(string? ad)
+    {
+        if (string.IsNullOrWhiteSpace(ad)) return "KX";
+        var parcalar = ad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parcalar.Length >= 2)
+            return $"{parcalar[0][0]}{parcalar[1][0]}".ToUpper();
+        return ad.Length >= 2 ? ad[..2].ToUpper() : ad.ToUpper();
+    }
+}

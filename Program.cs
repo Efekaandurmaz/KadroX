@@ -2,6 +2,7 @@ using KadroX.Components;
 using KadroX.Data;
 using KadroX.Models;
 using KadroX.Services;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
@@ -31,10 +32,16 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     .AddDefaultTokenProviders();
 
 builder.Services.AddScoped<OturumService>();
-builder.Services.AddScoped<DemoVeriService>();
 builder.Services.AddScoped<GrupYonetimService>();
 builder.Services.AddSingleton<DogrulamaKoduService>();
 builder.Services.AddScoped<EmailService>();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 var app = builder.Build();
 
@@ -71,6 +78,8 @@ using (var scope = app.Services.CreateScope())
         logger.LogWarning(ex, "Veritabanı başlangıç bağlantısı kurulamadı. Uygulama SQL Server olmadan başlatılıyor.");
     }
 }
+
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())
 {

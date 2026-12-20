@@ -1,0 +1,79 @@
+@namespace KadroX.Components.Shared
+@implements IDisposable
+
+@if (!string.IsNullOrWhiteSpace(Mesaj))
+{
+    <div @key="toastKey" class="kx-toast" role="status" aria-live="polite" @onclick="Kapat">
+        <span class="kx-toast-dot" aria-hidden="true"></span>
+        <span class="kx-toast-text">@Mesaj</span>
+        <span class="kx-toast-close" aria-hidden="true">✕</span>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Mesaj { get; set; }
+    [Parameter] public EventCallback OnKapat { get; set; }
+
+    private CancellationTokenSource? cts;
+    private string? sonMesaj;
+    private int toastKey;
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Mesaj))
+        {
+            sonMesaj = null;
+            cts?.Cancel();
+            return;
+        }
+
+        if (!string.Equals(Mesaj, sonMesaj, StringComparison.Ordinal))
+        {
+            sonMesaj = Mesaj;
+            toastKey++;
+            OtomatikKapatBaslat();
+        }
+    }
+
+    private void OtomatikKapatBaslat()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = new CancellationTokenSource();
+        var token = cts.Token;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(3000, token);
+                if (!token.IsCancellationRequested)
+                {
+                    await InvokeAsync(Kapat);
+                }
+            }
+            catch (TaskCanceledException)
+            {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }, token);
+    }
+
+    private async Task Kapat()
+    {
+        cts?.Cancel();
+        sonMesaj = null;
+        if (OnKapat.HasDelegate)
+        {
+            await OnKapat.InvokeAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+}

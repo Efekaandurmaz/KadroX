@@ -13,101 +13,111 @@
     var aktifDuzenle = Duzenlenebilir && duzenlemeModu;
 }
 
-<div class="kx-pitch-header">
-    <div class="kx-pitch-team-pill siyah">
-        <span class="kx-pitch-dot siyah"></span>
-        <span>SİYAH</span>
-        <strong>@siyahOrt.ToString("0.0")</strong>
+<div class="kx-pitch-wrap @(tamEkran ? "fullscreen" : "")" data-no-swipe="true">
+    <div class="kx-pitch-header">
+        <div class="kx-pitch-team-pill siyah">
+            <span class="kx-pitch-dot siyah"></span>
+            <span>SİYAH</span>
+            <strong>@siyahOrt.ToString("0.0")</strong>
+        </div>
+        <span class="kx-pitch-vs">VS</span>
+        <div class="kx-pitch-team-pill mavi">
+            <strong>@maviOrt.ToString("0.0")</strong>
+            <span>MAVİ</span>
+            <span class="kx-pitch-dot mavi"></span>
+        </div>
     </div>
-    <span class="kx-pitch-vs">VS</span>
-    <div class="kx-pitch-team-pill mavi">
-        <strong>@maviOrt.ToString("0.0")</strong>
-        <span>MAVİ</span>
-        <span class="kx-pitch-dot mavi"></span>
-    </div>
-</div>
 
-@if (Duzenlenebilir)
-{
     <div class="kx-pitch-toolbar">
-        <button type="button" class="kx-pitch-edit-btn @(duzenlemeModu ? "active" : "")"
-                @onclick="() => duzenlemeModu = !duzenlemeModu">
-            @(duzenlemeModu ? "✓ Düzenlemeyi Bitir" : "✋ Dizilişi Düzenle")
-        </button>
-        @if (duzenlemeModu || ozelKonumVar)
+        @if (Duzenlenebilir)
         {
-            <button type="button" class="kx-pitch-reset-btn" @onclick="SifirlaTiklandi">
-                ↺ Sıfırla
+            <button type="button" class="kx-pitch-edit-btn @(duzenlemeModu ? "active" : "")"
+                    @onclick="() => duzenlemeModu = !duzenlemeModu">
+                @(duzenlemeModu ? "✓ Bitir" : "✋ Düzenle")
             </button>
+            @if (duzenlemeModu || ozelKonumVar)
+            {
+                <button type="button" class="kx-pitch-reset-btn" @onclick="SifirlaTiklandi">
+                    ↺ Sıfırla
+                </button>
+            }
         }
+        <button type="button" class="kx-pitch-reset-btn @(tamEkran ? "active" : "")"
+                style="@(!Duzenlenebilir ? "margin-left:auto;" : "")"
+                @onclick="() => tamEkran = !tamEkran">
+            @(tamEkran ? "✕ Kapat" : "⛶ Tam Ekran")
+        </button>
     </div>
 
-    @if (duzenlemeModu)
+    @if (Duzenlenebilir && duzenlemeModu)
     {
         <div class="kx-pitch-hint">
-            🔒 Oyuncuları parmağınla veya fareyle sürükle — bu diziliş sadece senin cihazında saklanır, diğer oyuncular görmez.
+            🔒 Parmağınla sürükle — bu diziliş sadece senin cihazında saklanır, diğer oyuncular görmez.
         </div>
     }
-}
 
-<div @ref="sahaRef"
-     class="kx-pitch @(aktifDuzenle ? "editing" : "")"
-     data-editable="@(aktifDuzenle ? "true" : "false")"
-     aria-label="2D Saha Dizilişi">
-    <div class="kx-pitch-box-top"></div>
-    <div class="kx-pitch-box-bottom"></div>
-    <div class="kx-pitch-halfline"></div>
-    <div class="kx-pitch-center-circle"></div>
+    <div @ref="sahaRef"
+         class="kx-pitch @(aktifDuzenle ? "editing" : "")"
+         data-editable="@(aktifDuzenle ? "true" : "false")"
+         data-no-swipe="true"
+         aria-label="2D Saha Dizilişi">
+        <div class="kx-pitch-box-top"></div>
+        <div class="kx-pitch-box-bottom"></div>
+        <div class="kx-pitch-halfline"></div>
+        <div class="kx-pitch-center-circle"></div>
 
-    @foreach (var item in siyahKonumlar)
-    {
-        var oyuncu = item.Oyuncu;
-        var ad = OyuncuAdi(oyuncu);
-        var (gercek, _) = ReytingGetir(oyuncu);
-        <div @key="oyuncu.Id"
-             class="kx-pitch-player @(aktifDuzenle ? "draggable" : "")"
-             data-katilim-id="@oyuncu.Id"
-             data-team="A"
-             style="left:@(item.X.ToString("0.0", CultureInfo.InvariantCulture))%; top:@(item.Y.ToString("0.0", CultureInfo.InvariantCulture))%;">
-            <div class="kx-jersey kx-jersey-siyah">
-                <span>@BasHarfler(ad)</span>
-                @if (gercek.HasValue)
-                {
-                    <span class="kx-jersey-rating">@gercek.Value.ToString("0.0")</span>
-                }
-                @if (oyuncu.Gol > 0)
-                {
-                    <span class="kx-jersey-goal">⚽@oyuncu.Gol</span>
-                }
+        @foreach (var item in siyahKonumlar)
+        {
+            var oyuncu = item.Oyuncu;
+            var ad = OyuncuAdi(oyuncu);
+            var (gercek, _) = ReytingGetir(oyuncu);
+            <div @key="oyuncu.Id"
+                 class="kx-pitch-player @(aktifDuzenle ? "draggable" : "")"
+                 data-katilim-id="@oyuncu.Id"
+                 data-team="A"
+                 style="left:@(item.X.ToString("0.0", CultureInfo.InvariantCulture))%; top:@(item.Y.ToString("0.0", CultureInfo.InvariantCulture))%;">
+                <span class="kx-pitch-anchor" aria-hidden="true"></span>
+                <div class="kx-jersey kx-jersey-siyah">
+                    <span>@BasHarfler(ad)</span>
+                    @if (gercek.HasValue)
+                    {
+                        <span class="kx-jersey-rating">@gercek.Value.ToString("0.0")</span>
+                    }
+                    @if (oyuncu.Gol > 0)
+                    {
+                        <span class="kx-jersey-goal">⚽@oyuncu.Gol</span>
+                    }
+                </div>
+                <span class="kx-pitch-name">@KisaAd(ad)</span>
             </div>
-            <span class="kx-pitch-name">@KisaAd(ad)</span>
-        </div>
-    }
+        }
 
-    @foreach (var item in maviKonumlar)
-    {
-        var oyuncu = item.Oyuncu;
-        var ad = OyuncuAdi(oyuncu);
-        var (gercek, _) = ReytingGetir(oyuncu);
-        <div @key="oyuncu.Id"
-             class="kx-pitch-player @(aktifDuzenle ? "draggable" : "")"
-             data-katilim-id="@oyuncu.Id"
-             data-team="B"
-             style="left:@(item.X.ToString("0.0", CultureInfo.InvariantCulture))%; top:@(item.Y.ToString("0.0", CultureInfo.InvariantCulture))%;">
-            <div class="kx-jersey kx-jersey-mavi">
-                <span>@BasHarfler(ad)</span>
-                @if (gercek.HasValue)
-                {
-                    <span class="kx-jersey-rating">@gercek.Value.ToString("0.0")</span>
-                }
-                @if (oyuncu.Gol > 0)
-                {
-                    <span class="kx-jersey-goal">⚽@oyuncu.Gol</span>
-                }
+        @foreach (var item in maviKonumlar)
+        {
+            var oyuncu = item.Oyuncu;
+            var ad = OyuncuAdi(oyuncu);
+            var (gercek, _) = ReytingGetir(oyuncu);
+            <div @key="oyuncu.Id"
+                 class="kx-pitch-player @(aktifDuzenle ? "draggable" : "")"
+                 data-katilim-id="@oyuncu.Id"
+                 data-team="B"
+                 style="left:@(item.X.ToString("0.0", CultureInfo.InvariantCulture))%; top:@(item.Y.ToString("0.0", CultureInfo.InvariantCulture))%;">
+                <span class="kx-pitch-anchor" aria-hidden="true"></span>
+                <div class="kx-jersey kx-jersey-mavi">
+                    <span>@BasHarfler(ad)</span>
+                    @if (gercek.HasValue)
+                    {
+                        <span class="kx-jersey-rating">@gercek.Value.ToString("0.0")</span>
+                    }
+                    @if (oyuncu.Gol > 0)
+                    {
+                        <span class="kx-jersey-goal">⚽@oyuncu.Gol</span>
+                    }
+                </div>
+                <span class="kx-pitch-name">@KisaAd(ad)</span>
             </div>
-            <span class="kx-pitch-name">@KisaAd(ad)</span>
-        </div>
-    }
+        }
+    </div>
 </div>
 
 @code {
@@ -128,6 +138,7 @@
     private Dictionary<int, (double X, double Y)> yerelKonumlar = new();
     private int yuklenenMacId = -1;
     private bool duzenlemeModu = false;
+    private bool tamEkran = false;
     private bool jsBaglandi = false;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

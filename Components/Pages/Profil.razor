@@ -18,69 +18,19 @@
         </button>
     </div>
 
-    @if (!string.IsNullOrEmpty(bilgiMesaji))
-    {
-        <div style="background:rgba(16,232,86,0.16); border:1px solid #10e856; color:#86efac; padding:10px 14px; border-radius:12px; font-size:13px; margin-bottom:14px;">
-            @bilgiMesaji
-        </div>
-    }
+    <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
-    @{
-        var kartSeviyesi = oySayisi == 0
-            ? "tier-silver"
-            : ortalamaReyting >= 8.5
-                ? "tier-gold"
-                : ortalamaReyting >= 7.0
-                    ? "tier-neon"
-                    : "tier-silver";
-        var golOrt = toplamMac > 0 ? ((double)toplamGol / toplamMac).ToString("0.0") : "0.0";
-        var rolIkon = aktifUyelik?.Rol == "Kurucu" ? "👑" : "🛡️";
-    }
-    <div class="kx-fifa-card @kartSeviyesi">
-        <div class="kx-fifa-top">
-            <div class="kx-fifa-ovr-col">
-                <div class="kx-fifa-ovr">@(oySayisi > 0 ? ortalamaReyting.ToString("0.0") : "—")</div>
-                <div class="kx-fifa-pos">@MevkiKisalt(secilenMevki)</div>
-                <div class="kx-fifa-role-icon" title="@(aktifUyelik?.Rol ?? "Takım Üyesi")">@rolIkon</div>
-            </div>
-            <div class="kx-fifa-center-col">
-                <div class="kx-fifa-avatar">@BasHarfler(gorunenAd)</div>
-                <div class="kx-fifa-chips">
-                    <span class="kx-fifa-pill">@(aktifUyelik?.Grup?.Ad ?? "Takımsız")</span>
-                    @if (kalecideOynar)
-                    {
-                        <span class="kx-fifa-pill gk">🧤 Kaleye Geçebilir</span>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <div class="kx-fifa-name-wrap">
-            <div class="kx-fifa-name">@gorunenAd</div>
-            <div class="kx-fifa-sub">
-                @secilenMevki • @(aktifUyelik?.Rol ?? "Takım Üyesi") • @oySayisi oy
-            </div>
-        </div>
-
-        <div class="kx-fifa-stats">
-            <div class="kx-fifa-stat">
-                <span class="kx-fifa-stat-val">@toplamMac</span>
-                <span class="kx-fifa-stat-lbl">MAÇ</span>
-            </div>
-            <div class="kx-fifa-stat">
-                <span class="kx-fifa-stat-val green">@toplamGol</span>
-                <span class="kx-fifa-stat-lbl">GOL</span>
-            </div>
-            <div class="kx-fifa-stat">
-                <span class="kx-fifa-stat-val gold">@motmSayisi</span>
-                <span class="kx-fifa-stat-lbl">MAÇIN OYUNCUSU</span>
-            </div>
-            <div class="kx-fifa-stat">
-                <span class="kx-fifa-stat-val purple">@golOrt</span>
-                <span class="kx-fifa-stat-lbl">G/M</span>
-            </div>
-        </div>
-    </div>
+    <FifaOyuncuKarti Ad="@gorunenAd"
+                     Mevki="@secilenMevki"
+                     MevkiKisa="@MevkiKisalt(secilenMevki)"
+                     Rol="@(aktifUyelik?.Rol ?? "Takım Üyesi")"
+                     TakimAdi="@(aktifUyelik?.Grup?.Ad ?? "Takımsız")"
+                     KalecideOynayabilir="@kalecideOynar"
+                     OrtalamaReyting="@ortalamaReyting"
+                     OySayisi="@oySayisi"
+                     ToplamMac="@toplamMac"
+                     ToplamGol="@toplamGol"
+                     MotmSayisi="@motmSayisi" />
 
     @{
         var sonucluMac = galibiyetSayisi + maglubiyetSayisi;

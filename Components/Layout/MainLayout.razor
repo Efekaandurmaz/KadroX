@@ -5,6 +5,13 @@
 @inject IJSRuntime JS
 
 <div class="kx-shell">
+    <div class="kx-snow-layer" aria-hidden="true">
+        @for (int i = 0; i < 28; i++)
+        {
+            <span class="kx-flake"></span>
+        }
+    </div>
+
     <main @ref="mainRef" class="kx-main">
         @Body
     </main>

@@ -120,6 +120,7 @@ select {
 }
 
 .kx-card {
+    position: relative;
     background: var(--kx-card);
     border: 1px solid var(--kx-card-border);
     border-radius: var(--kx-radius);
@@ -153,6 +154,7 @@ select {
 }
 
 .kx-invite-bar {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2770,6 +2772,117 @@ select.kx-input option {
 
 .kx-rate-sum-chip.skipped .kx-rate-sum-val {
     color: #94a3b8;
+}
+
+/* ===== Winter Snow Theme (Falling Flakes + Snow Drifts) ===== */
+.kx-snow-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 150;
+    overflow: hidden;
+}
+
+.kx-flake {
+    position: absolute;
+    top: -12px;
+    width: var(--size, 5px);
+    height: var(--size, 5px);
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #e0f2fe 58%, rgba(255, 255, 255, 0) 100%);
+    opacity: var(--op, 0.7);
+    box-shadow: 0 0 6px rgba(224, 242, 254, 0.55);
+    will-change: transform;
+    animation: kxSnowFall var(--dur, 10s) linear var(--delay, 0s) infinite;
+}
+
+@keyframes kxSnowFall {
+    0% {
+        transform: translate3d(0, -16px, 0);
+    }
+    50% {
+        transform: translate3d(var(--drift, 18px), 52vh, 0);
+    }
+    100% {
+        transform: translate3d(calc(var(--drift, 18px) * -0.6), 106vh, 0);
+    }
+}
+
+.kx-flake:nth-child(1)  { left: 3%;  --size: 4px; --op: 0.72; --dur: 9.2s;  --delay: -1.4s; --drift: 16px; }
+.kx-flake:nth-child(2)  { left: 8%;  --size: 6px; --op: 0.85; --dur: 11.4s; --delay: -5.2s; --drift: -20px; }
+.kx-flake:nth-child(3)  { left: 13%; --size: 3px; --op: 0.5;  --dur: 7.8s;  --delay: -2.9s; --drift: 14px; }
+.kx-flake:nth-child(4)  { left: 17%; --size: 5px; --op: 0.68; --dur: 12.6s; --delay: -8.1s; --drift: -15px; }
+.kx-flake:nth-child(5)  { left: 22%; --size: 7px; --op: 0.82; --dur: 13.8s; --delay: -3.6s; --drift: 22px; }
+.kx-flake:nth-child(6)  { left: 27%; --size: 4px; --op: 0.6;  --dur: 8.9s;  --delay: -6.7s; --drift: -18px; }
+.kx-flake:nth-child(7)  { left: 31%; --size: 5px; --op: 0.75; --dur: 10.5s; --delay: -0.8s; --drift: 24px; }
+.kx-flake:nth-child(8)  { left: 36%; --size: 3px; --op: 0.45; --dur: 7.2s;  --delay: -4.4s; --drift: -12px; }
+.kx-flake:nth-child(9)  { left: 41%; --size: 6px; --op: 0.88; --dur: 12.1s; --delay: -9.5s; --drift: 19px; }
+.kx-flake:nth-child(10) { left: 46%; --size: 4px; --op: 0.62; --dur: 9.6s;  --delay: -2.1s; --drift: -22px; }
+.kx-flake:nth-child(11) { left: 50%; --size: 5px; --op: 0.74; --dur: 11.2s; --delay: -7.3s; --drift: 15px; }
+.kx-flake:nth-child(12) { left: 55%; --size: 3px; --op: 0.48; --dur: 6.9s;  --delay: -3.2s; --drift: -16px; }
+.kx-flake:nth-child(13) { left: 60%; --size: 7px; --op: 0.84; --dur: 14.2s; --delay: -11.0s;--drift: 26px; }
+.kx-flake:nth-child(14) { left: 64%; --size: 4px; --op: 0.66; --dur: 8.7s;  --delay: -5.8s; --drift: -14px; }
+.kx-flake:nth-child(15) { left: 69%; --size: 5px; --op: 0.78; --dur: 10.8s; --delay: -1.9s; --drift: 20px; }
+.kx-flake:nth-child(16) { left: 74%; --size: 3px; --op: 0.42; --dur: 7.5s;  --delay: -6.2s; --drift: -19px; }
+.kx-flake:nth-child(17) { left: 78%; --size: 6px; --op: 0.8;  --dur: 12.9s; --delay: -4.1s; --drift: 17px; }
+.kx-flake:nth-child(18) { left: 83%; --size: 4px; --op: 0.58; --dur: 9.1s;  --delay: -8.8s; --drift: -21px; }
+.kx-flake:nth-child(19) { left: 88%; --size: 5px; --op: 0.72; --dur: 11.7s; --delay: -2.6s; --drift: 14px; }
+.kx-flake:nth-child(20) { left: 93%; --size: 6px; --op: 0.86; --dur: 13.4s; --delay: -10.2s;--drift: -24px; }
+.kx-flake:nth-child(21) { left: 97%; --size: 3px; --op: 0.46; --dur: 8.1s;  --delay: -0.5s; --drift: -13px; }
+.kx-flake:nth-child(22) { left: 11%; --size: 4px; --op: 0.52; --dur: 10.2s; --delay: -12.4s;--drift: 21px; }
+.kx-flake:nth-child(23) { left: 25%; --size: 5px; --op: 0.64; --dur: 8.4s;  --delay: -7.9s; --drift: -17px; }
+.kx-flake:nth-child(24) { left: 39%; --size: 6px; --op: 0.76; --dur: 13.1s; --delay: -3.9s; --drift: 18px; }
+.kx-flake:nth-child(25) { left: 53%; --size: 4px; --op: 0.56; --dur: 9.9s;  --delay: -11.6s;--drift: -25px; }
+.kx-flake:nth-child(26) { left: 67%; --size: 5px; --op: 0.7;  --dur: 11.9s; --delay: -5.4s; --drift: 16px; }
+.kx-flake:nth-child(27) { left: 81%; --size: 4px; --op: 0.54; --dur: 8.6s;  --delay: -9.2s; --drift: -15px; }
+.kx-flake:nth-child(28) { left: 91%; --size: 5px; --op: 0.68; --dur: 10.4s; --delay: -1.1s; --drift: 19px; }
+
+/* Organic snow drifts settled on card tops & bottom nav */
+.kx-card::before,
+.kx-invite-bar::before,
+.kx-bottom-nav::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    z-index: 3;
+}
+
+.kx-card::before {
+    top: -4px;
+    left: 12px;
+    right: 12px;
+    height: 11px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 16' preserveAspectRatio='none'%3E%3Cpath d='M0,9 C22,2 48,1 74,7 C100,12 126,1 160,5 C192,9 218,0 250,6 C282,11 312,1 336,6 C348,8 356,8 360,9 L360,12 C332,14 300,11 268,13 C232,15 196,11 160,13 C124,15 92,10 58,13 C32,15 12,13 0,11 Z' fill='%23f1f5f9' fill-opacity='0.82'/%3E%3Cpath d='M0,8 C22,2 48,1 74,7 C100,12 126,1 160,5 C192,9 218,0 250,6 C282,11 312,1 336,6 C348,8 356,8 360,9 L360,10 C330,10 296,6 266,9 C232,12 198,6 162,9 C126,12 90,6 56,9 C32,11 12,10 0,9 Z' fill='%23ffffff' fill-opacity='0.92'/%3E%3C/svg%3E");
+    filter: drop-shadow(0 1px 3px rgba(224, 242, 254, 0.32));
+}
+
+.kx-finished-card::before {
+    height: 8px;
+    opacity: 0.8;
+}
+
+.kx-invite-bar::before {
+    top: -3px;
+    left: 14px;
+    right: 14px;
+    height: 9px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 14' preserveAspectRatio='none'%3E%3Cpath d='M0,8 C32,1 66,9 102,4 C138,-1 174,10 212,5 C248,0 282,9 320,6 L320,10 C282,13 246,9 210,11 C172,13 136,9 100,11 C64,13 30,11 0,10 Z' fill='%23f8fafc' fill-opacity='0.82'/%3E%3C/svg%3E");
+}
+
+.kx-bottom-nav::before {
+    top: -6px;
+    left: 4px;
+    right: 4px;
+    height: 9px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 14' preserveAspectRatio='none'%3E%3Cpath d='M0,10 C28,4 58,2 86,7 C118,12 148,1 182,5 C216,9 246,1 280,6 C312,11 344,2 376,7 C394,10 408,9 420,10 L420,14 L0,14 Z' fill='%23e2e8f0' fill-opacity='0.58'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kx-snow-layer {
+        display: none;
+    }
 }
 
 /* ===== Floating Top Toast ===== */

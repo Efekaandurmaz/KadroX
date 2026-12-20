@@ -108,4 +108,170 @@ public class GrupYonetimService
 
         return (true, $"{hedef.GorunenAd} için geçici şifre oluşturuldu.", geciciSifre);
     }
+
+    public async Task<(bool Basarili, string Mesaj, int? GrupId)> GrupOlusturAsync(ApplicationUser user, string grupAdi)
+    {
+        var temizAd = (grupAdi ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(temizAd))
+            return (false, "Lütfen bir takım adı yaz.", null);
+
+        var oncekiProfil = await _db.GrupUyeleri
+            .Where(u => u.KullaniciId == user.Id)
+            .OrderByDescending(u => u.Id)
+            .FirstOrDefaultAsync();
+
+        var kod = Guid.NewGuid().ToString("N")[..8].ToUpper();
+        var grup = new Grup
+        {
+            Ad = temizAd,
+            DavetKodu = $"{kod[..4]}-{kod[4..]}"
+        };
+        _db.Gruplar.Add(grup);
+        await _db.SaveChangesAsync();
+
+        _db.GrupUyeleri.Add(new GrupUyesi
+        {
+            GrupId = grup.Id,
+            KullaniciId = user.Id,
+            GorunenAd = !string.IsNullOrWhiteSpace(user.AdSoyad)
+                ? user.AdSoyad
+                : (user.UserName ?? "Kaptan"),
+            Rol = "Kurucu",
+            BirinciMevki = oncekiProfil?.BirinciMevki ?? "Orta Saha",
+            KalecideOynayabilir = oncekiProfil?.KalecideOynayabilir ?? false
+        });
+        await _db.SaveChangesAsync();
+
+        return (true, $"'{grup.Ad}' takımı kuruldu!", grup.Id);
+    }
+
+    public async Task<(bool Basarili, string Mesaj, int? GrupId)> GrubaKatilAsync(ApplicationUser user, string davetKodu)
+    {
+        var kod = (davetKodu ?? "").Trim().ToUpper();
+        if (string.IsNullOrWhiteSpace(kod))
+            return (false, "Lütfen davet kodunu gir.", null);
+
+        var grup = await _db.Gruplar.FirstOrDefaultAsync(g => g.DavetKodu.ToUpper() == kod);
+        if (grup == null)
+            return (false, "Bu davet koduna ait takım bulunamadı.", null);
+
+        var zatenUye = await _db.GrupUyeleri
+            .AnyAsync(u => u.GrupId == grup.Id && u.KullaniciId == user.Id);
+        if (zatenUye)
+            return (false, $"Zaten '{grup.Ad}' takımının üyesisin!", grup.Id);
+
+        var oncekiProfil = await _db.GrupUyeleri
+            .Where(u => u.KullaniciId == user.Id)
+            .OrderByDescending(u => u.Id)
+            .FirstOrDefaultAsync();
+
+        _db.GrupUyeleri.Add(new GrupUyesi
+        {
+            GrupId = grup.Id,
+            KullaniciId = user.Id,
+            GorunenAd = !string.IsNullOrWhiteSpace(user.AdSoyad)
+                ? user.AdSoyad
+                : (user.UserName ?? "Oyuncu"),
+            Rol = "Oyuncu",
+            BirinciMevki = oncekiProfil?.BirinciMevki ?? "Orta Saha",
+            KalecideOynayabilir = oncekiProfil?.KalecideOynayabilir ?? false
+        });
+        await _db.SaveChangesAsync();
+
+        return (true, $"'{grup.Ad}' takımına katıldın!", grup.Id);
+    }
+
+    public async Task<(bool Basarili, string Mesaj)> GruptanAyrilAsync(string kullaniciId, int grupId)
+    {
+        var uyelik = await _db.GrupUyeleri
+            .Include(u => u.Grup)
+            .FirstOrDefaultAsync(u => u.KullaniciId == kullaniciId && u.GrupId == grupId);
+
+        if (uyelik == null)
+            return (false, "Bu takımda üyeliğin bulunamadı.");
+
+        var grupAd = uyelik.Grup?.Ad ?? "Takım";
+        var digerUyeler = await _db.GrupUyeleri
+            .Where(u => u.GrupId == grupId && u.Id != uyelik.Id)
+            .OrderBy(u => u.Rol == "Kaptan" ? 0 : 1)
+            .ThenBy(u => u.Id)
+            .ToListAsync();
+
+        if (!digerUyeler.Any())
+        {
+            var macIdler = await _db.Maclar.Where(m => m.GrupId == grupId).Select(m => m.Id).ToListAsync();
+            var anketIdler = await _db.ZamanAnketleri.Where(a => a.GrupId == grupId).Select(a => a.Id).ToListAsync();
+            var secenekIdler = await _db.AnketSecenekleri.Where(s => anketIdler.Contains(s.ZamanAnketiId)).Select(s => s.Id).ToListAsync();
+
+            var puanlar = await _db.OyuncuPuanlari
+                .Where(p => macIdler.Contains(p.MacId) || p.OyVerenUyeId == uyelik.Id || p.HedefUyeId == uyelik.Id)
+                .ToListAsync();
+            _db.OyuncuPuanlari.RemoveRange(puanlar);
+
+            var katilimlar = await _db.MacKatilimlari
+                .Where(k => macIdler.Contains(k.MacId) || k.GrupUyesiId == uyelik.Id)
+                .ToListAsync();
+            _db.MacKatilimlari.RemoveRange(katilimlar);
+
+            var oylar = await _db.AnketOylari
+                .Where(o => secenekIdler.Contains(o.AnketSecenegiId) || o.GrupUyesiId == uyelik.Id)
+                .ToListAsync();
+            _db.AnketOylari.RemoveRange(oylar);
+
+            var secenekler = await _db.AnketSecenekleri.Where(s => anketIdler.Contains(s.ZamanAnketiId)).ToListAsync();
+            _db.AnketSecenekleri.RemoveRange(secenekler);
+
+            var anketler = await _db.ZamanAnketleri.Where(a => a.GrupId == grupId).ToListAsync();
+            _db.ZamanAnketleri.RemoveRange(anketler);
+
+            var maclar = await _db.Maclar.Where(m => m.GrupId == grupId).ToListAsync();
+            _db.Maclar.RemoveRange(maclar);
+
+            await _db.SaveChangesAsync();
+
+            _db.GrupUyeleri.Remove(uyelik);
+            await _db.SaveChangesAsync();
+
+            if (uyelik.Grup != null)
+            {
+                _db.Gruplar.Remove(uyelik.Grup);
+                await _db.SaveChangesAsync();
+            }
+
+            return (true, $"'{grupAd}' takımından ayrıldın ve boş kalan takım silindi.");
+        }
+
+        string? yeniKurucuAd = null;
+        if (uyelik.Rol == "Kurucu")
+        {
+            digerUyeler[0].Rol = "Kurucu";
+            yeniKurucuAd = digerUyeler[0].GorunenAd;
+        }
+
+        var uyePuanlar = await _db.OyuncuPuanlari
+            .Where(p => p.OyVerenUyeId == uyelik.Id || p.HedefUyeId == uyelik.Id)
+            .ToListAsync();
+        _db.OyuncuPuanlari.RemoveRange(uyePuanlar);
+
+        var uyeKatilimlar = await _db.MacKatilimlari
+            .Where(k => k.GrupUyesiId == uyelik.Id)
+            .ToListAsync();
+        _db.MacKatilimlari.RemoveRange(uyeKatilimlar);
+
+        var uyeOylar = await _db.AnketOylari
+            .Where(o => o.GrupUyesiId == uyelik.Id)
+            .ToListAsync();
+        _db.AnketOylari.RemoveRange(uyeOylar);
+
+        await _db.SaveChangesAsync();
+
+        _db.GrupUyeleri.Remove(uyelik);
+        await _db.SaveChangesAsync();
+
+        var mesaj = yeniKurucuAd != null
+            ? $"'{grupAd}' takımından ayrıldın. Yeni kurucu: {yeniKurucuAd}."
+            : $"'{grupAd}' takımından ayrıldın.";
+
+        return (true, mesaj);
+    }
 }

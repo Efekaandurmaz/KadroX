@@ -28,6 +28,20 @@
     }
     else
     {
+        @if (tumUyelikler.Count > 1)
+        {
+            <div class="kx-team-switcher" data-no-swipe="true">
+                @foreach (var tu in tumUyelikler)
+                {
+                    var hedefGrupId = tu.GrupId;
+                    <button type="button" class="kx-team-pill @(hedefGrupId == aktifGrup.Id ? "active" : "")"
+                            @onclick="() => TakimDegistir(hedefGrupId)">
+                        @(tu.Grup?.Ad ?? "Takım")
+                    </button>
+                }
+            </div>
+        }
+
         <div class="kx-card">
             <div class="kx-card-header" style="margin-bottom:8px;">
                 <div>
@@ -122,6 +136,55 @@
                 }
             }
         </div>
+
+        <div class="kx-card">
+            <div class="kx-card-title" style="margin-bottom:10px;">⚙️ Takım İşlemleri</div>
+
+            <button type="button" class="kx-btn-neon-outline" style="margin-bottom:10px;"
+                    @onclick="() => takimEkleAcik = !takimEkleAcik">
+                @(takimEkleAcik ? "✕ Formu Kapat" : "+ Başka Takıma Katıl / Yeni Takım Kur")
+            </button>
+
+            @if (takimEkleAcik)
+            {
+                <div style="margin-bottom:12px; padding-top:4px;">
+                    <input type="text" class="kx-input" placeholder="Davet Kodu (Örn: 7F3K-9Q2M)" @bind="girilenDavetKodu" />
+                    <button type="button" class="kx-btn-neon-primary" style="margin-bottom:10px;" @onclick="GrubaKatil">Davet Kodu ile Katıl</button>
+
+                    <div style="text-align:center; color:#64748b; font-size:11.5px; margin:4px 0 8px;">— veya yeni takım kur —</div>
+
+                    <input type="text" class="kx-input" placeholder="Yeni Takım Adı (Örn: SahaTim)" @bind="yeniTakimAdi" />
+                    <button type="button" class="kx-btn-neon-outline" @onclick="GrupOlustur">Yeni Takım Kur</button>
+                </div>
+            }
+
+            @if (!ayrilOnayAcik)
+            {
+                <button type="button" class="kx-leave-team-btn" @onclick="() => ayrilOnayAcik = true">
+                    🚪 '@aktifGrup.Ad' Takımından Ayrıl
+                </button>
+            }
+            else
+            {
+                <div class="kx-confirm-bar" style="flex-direction:column; align-items:stretch;">
+                    <span>
+                        <strong>@aktifGrup.Ad</strong> takımından ayrılmak istediğine emin misin?
+                        @if (uyeler.Count <= 1)
+                        {
+                            <span> (Tek üye olduğun için takım silinecek.)</span>
+                        }
+                        else if (aktifUyelik?.Rol == "Kurucu")
+                        {
+                            <span> (Kuruculuk sıradaki kaptana/üyeye devredilecek.)</span>
+                        }
+                    </span>
+                    <div style="display:flex; gap:8px; justify-content:flex-end;">
+                        <button type="button" class="kx-mini-danger-btn" @onclick="GruptanAyril">Evet, Ayrıl</button>
+                        <button type="button" class="kx-subtle-link-btn" @onclick="() => ayrilOnayAcik = false">Vazgeç</button>
+                    </div>
+                </div>
+            }
+        </div>
     }
 </div>
 
@@ -136,10 +199,15 @@
 
     private Grup? aktifGrup;
     private GrupUyesi? aktifUyelik;
+    private List<GrupUyesi> tumUyelikler = new();
     private List<UyeOzet> uyeler = new();
 
     private bool adDuzenleAcik = false;
     private string yeniGrupAdi = "";
+    private string yeniTakimAdi = "";
+    private string girilenDavetKodu = "";
+    private bool takimEkleAcik = false;
+    private bool ayrilOnayAcik = false;
     private bool kopyalandi = false;
     private int? silOnayUyeId = null;
     private string bilgiMesaji = "";
@@ -162,9 +230,13 @@
     {
         if (Oturum.AktifKullanici == null) return;
 
-        aktifUyelik = await Db.GrupUyeleri
+        tumUyelikler = await Db.GrupUyeleri
             .Include(u => u.Grup)
-            .FirstOrDefaultAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+            .Where(u => u.KullaniciId == Oturum.AktifKullanici.Id)
+            .OrderBy(u => u.Id)
+            .ToListAsync();
+
+        aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
 
         aktifGrup = aktifUyelik?.Grup;
         if (aktifGrup == null) return;
@@ -265,6 +337,55 @@
         bilgiMesaji = sonuc.Mesaj;
         if (sonuc.Basarili)
             await VerileriYukle();
+    }
+
+    private async Task TakimDegistir(int grupId)
+    {
+        await Oturum.AktifGrupSecAsync(grupId);
+        adDuzenleAcik = false;
+        ayrilOnayAcik = false;
+        await VerileriYukle();
+    }
+
+    private async Task GrubaKatil()
+    {
+        if (Oturum.AktifKullanici == null) return;
+        var sonuc = await GrupYonetim.GrubaKatilAsync(Oturum.AktifKullanici, girilenDavetKodu);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili && sonuc.GrupId.HasValue)
+        {
+            girilenDavetKodu = "";
+            takimEkleAcik = false;
+            await Oturum.AktifGrupSecAsync(sonuc.GrupId.Value);
+            await VerileriYukle();
+        }
+    }
+
+    private async Task GrupOlustur()
+    {
+        if (Oturum.AktifKullanici == null) return;
+        var sonuc = await GrupYonetim.GrupOlusturAsync(Oturum.AktifKullanici, yeniTakimAdi);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili && sonuc.GrupId.HasValue)
+        {
+            yeniTakimAdi = "";
+            takimEkleAcik = false;
+            await Oturum.AktifGrupSecAsync(sonuc.GrupId.Value);
+            await VerileriYukle();
+        }
+    }
+
+    private async Task GruptanAyril()
+    {
+        if (Oturum.AktifKullanici == null || aktifGrup == null) return;
+        var sonuc = await GrupYonetim.GruptanAyrilAsync(Oturum.AktifKullanici.Id, aktifGrup.Id);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili)
+        {
+            ayrilOnayAcik = false;
+            await Oturum.AktifGrupSecAsync(null);
+            Nav.NavigateTo("");
+        }
     }
 
     private async Task DavetKoduKopyala()

@@ -1,17 +1,21 @@
 using System.Security.Cryptography;
+using KadroX.Data;
 using KadroX.Models;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace KadroX.Services;
 
 public class OturumService
 {
     private const string StorageKey = "kadrox_uid";
+    private const string ActiveGroupKey = "kadrox_gid";
     private readonly ProtectedLocalStorage _localStorage;
     private readonly IServiceScopeFactory _scopeFactory;
 
     public ApplicationUser? AktifKullanici { get; private set; }
+    public int? AktifGrupId { get; private set; }
     public bool GirisYapildiMi => AktifKullanici != null;
     public event Action? OnChange;
 
@@ -29,6 +33,7 @@ public class OturumService
             if (!result.Success || string.IsNullOrWhiteSpace(result.Value))
             {
                 AktifKullanici = null;
+                AktifGrupId = null;
                 OnChange?.Invoke();
                 return;
             }
@@ -36,6 +41,17 @@ public class OturumService
             using var scope = _scopeFactory.CreateScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             AktifKullanici = await userManager.FindByIdAsync(result.Value);
+
+            try
+            {
+                var gResult = await _localStorage.GetAsync<int>(ActiveGroupKey);
+                AktifGrupId = gResult.Success ? gResult.Value : null;
+            }
+            catch
+            {
+                AktifGrupId = null;
+            }
+
             OnChange?.Invoke();
         }
         catch (Exception ex) when (ex is InvalidOperationException or CryptographicException)
@@ -179,12 +195,54 @@ public class OturumService
         return (true, "Şifren başarıyla yenilendi! Yeni şifrenle giriş yapabilirsin.");
     }
 
+    public async Task AktifGrupSecAsync(int? grupId)
+    {
+        AktifGrupId = grupId;
+        try
+        {
+            if (grupId.HasValue)
+                await _localStorage.SetAsync(ActiveGroupKey, grupId.Value);
+            else
+                await _localStorage.DeleteAsync(ActiveGroupKey);
+        }
+        catch (InvalidOperationException)
+        {
+        }
+        OnChange?.Invoke();
+    }
+
+    public async Task<GrupUyesi?> AktifUyeligiGetirAsync(ApplicationDbContext db)
+    {
+        if (AktifKullanici == null) return null;
+
+        var uyelikler = await db.GrupUyeleri
+            .Include(u => u.Grup)
+            .Where(u => u.KullaniciId == AktifKullanici.Id)
+            .OrderBy(u => u.Id)
+            .ToListAsync();
+
+        if (!uyelikler.Any())
+        {
+            AktifGrupId = null;
+            return null;
+        }
+
+        var secili = AktifGrupId.HasValue
+            ? uyelikler.FirstOrDefault(u => u.GrupId == AktifGrupId.Value) ?? uyelikler[0]
+            : uyelikler[0];
+
+        AktifGrupId = secili.GrupId;
+        return secili;
+    }
+
     public async Task CikisYapAsync()
     {
         AktifKullanici = null;
+        AktifGrupId = null;
         try
         {
             await _localStorage.DeleteAsync(StorageKey);
+            await _localStorage.DeleteAsync(ActiveGroupKey);
         }
         catch (InvalidOperationException)
         {

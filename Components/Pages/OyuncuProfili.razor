@@ -215,9 +215,7 @@
     {
         if (Oturum.AktifKullanici == null) return;
 
-        aktifUyelik = await Db.GrupUyeleri
-            .Include(u => u.Grup)
-            .FirstOrDefaultAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+        aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
 
         if (aktifUyelik == null)
         {

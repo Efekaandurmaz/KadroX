@@ -4,6 +4,7 @@
 @using KadroX.Models
 @inject ApplicationDbContext Db
 @inject KadroX.Services.OturumService Oturum
+@inject KadroX.Services.GrupYonetimService GrupYonetim
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -18,6 +19,8 @@
             <a href="profil" style="color:#cbd5e1; text-decoration:none; font-size:20px;">⚙️</a>
         }
     </div>
+
+    <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
     @if (!Oturum.GirisYapildiMi)
     {
@@ -53,6 +56,54 @@
     }
     else
     {
+        <div class="kx-team-switcher" data-no-swipe="true">
+            @foreach (var u in tumUyelikler)
+            {
+                var hedefGrupId = u.GrupId;
+                <button type="button" class="kx-team-pill @(hedefGrupId == aktifGrup.Id ? "active" : "")"
+                        @onclick="() => TakimDegistir(hedefGrupId)">
+                    @(u.Grup?.Ad ?? "Takım")
+                </button>
+            }
+            <button type="button" class="kx-team-pill add @(takimEkleAcik ? "active" : "")"
+                    @onclick="() => { takimEkleAcik = !takimEkleAcik; ayrilOnayAcik = false; }">
+                @(takimEkleAcik ? "✕ Kapat" : "+ Takım / Katıl")
+            </button>
+        </div>
+
+        @if (takimEkleAcik)
+        {
+            <div class="kx-card" style="border-color:rgba(16,232,86,0.45);">
+                <div class="kx-card-title" style="margin-bottom:8px;">⚽ Başka Takıma Katıl / Kur</div>
+                <input type="text" class="kx-input" placeholder="Davet Kodu (Örn: 7F3K-9Q2M)" @bind="girilenDavetKodu" />
+                <button type="button" class="kx-btn-neon-primary" style="margin-bottom:12px;" @onclick="GrubaKatil">Davet Kodu ile Katıl</button>
+
+                <div style="text-align:center; color:#64748b; font-size:11.5px; margin:4px 0 8px;">— veya yeni takım kur —</div>
+
+                <input type="text" class="kx-input" placeholder="Yeni Takım Adı (Örn: SahaTim)" @bind="yeniGrupAdi" />
+                <button type="button" class="kx-btn-neon-outline" style="margin-bottom:12px;" @onclick="GrupOlustur">Yeni Takım Kur</button>
+
+                <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:10px;">
+                    @if (!ayrilOnayAcik)
+                    {
+                        <button type="button" class="kx-leave-team-btn" @onclick="() => ayrilOnayAcik = true">
+                            🚪 '@aktifGrup.Ad' Takımından Ayrıl
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="kx-confirm-bar" style="flex-direction:column; align-items:stretch;">
+                            <span><strong>@aktifGrup.Ad</strong> takımından ayrılmak istediğine emin misin? @(aktifUyelik?.Rol == "Kurucu" ? "(Tek üyeysen takım silinir, başka üye varsa kuruculuk devredilir.)" : "")</span>
+                            <div style="display:flex; gap:8px; justify-content:flex-end;">
+                                <button type="button" class="kx-mini-danger-btn" @onclick="GruptanAyril">Evet, Ayrıl</button>
+                                <button type="button" class="kx-subtle-link-btn" @onclick="() => ayrilOnayAcik = false">Vazgeç</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
         <div class="kx-invite-bar">
             <div>
                 <a href="takim" class="kx-group-link">
@@ -241,6 +292,7 @@
 @code {
     private Grup? aktifGrup;
     private GrupUyesi? aktifUyelik;
+    private List<GrupUyesi> tumUyelikler = new();
     private Mac? siradakiMac;
     private Mac? sonOynananMac;
     private Mac? bekleyenOylamaMac;
@@ -257,6 +309,8 @@
     private string girilenDavetKodu = "";
     private string bilgiMesaji = "";
     private bool kopyalandi = false;
+    private bool takimEkleAcik = false;
+    private bool ayrilOnayAcik = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -271,10 +325,26 @@
     {
         if (Oturum.AktifKullanici == null) return;
 
-        aktifUyelik = await Db.GrupUyeleri
-            .Include(u => u.Grup)
-            .FirstOrDefaultAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+        siradakiMac = null;
+        sonOynananMac = null;
+        golKraliAd = "—";
+        enCokGol = 0;
+        motmLiderAd = "—";
+        enCokMotm = 0;
+        bekleyenOylamaMac = null;
+        bekleyenMotmEksik = false;
+        bekleyenPuanEksik = false;
+        bekleyenOylamaSayisi = 0;
+        kopyalandi = false;
+        ayrilOnayAcik = false;
 
+        tumUyelikler = await Db.GrupUyeleri
+            .Include(u => u.Grup)
+            .Where(u => u.KullaniciId == Oturum.AktifKullanici.Id)
+            .OrderBy(u => u.Id)
+            .ToListAsync();
+
+        aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
         aktifGrup = aktifUyelik?.Grup;
         if (aktifGrup == null) return;
 
@@ -401,56 +471,55 @@
         kopyalandi = true;
     }
 
+    private async Task TakimDegistir(int grupId)
+    {
+        await Oturum.AktifGrupSecAsync(grupId);
+        takimEkleAcik = false;
+        await VerileriYukle();
+    }
+
     private async Task GrupOlustur()
     {
-        if (Oturum.AktifKullanici == null || string.IsNullOrWhiteSpace(yeniGrupAdi)) return;
+        if (Oturum.AktifKullanici == null) return;
 
-        var kod = Guid.NewGuid().ToString("N")[..8].ToUpper();
-        var grup = new Grup
+        var sonuc = await GrupYonetim.GrupOlusturAsync(Oturum.AktifKullanici, yeniGrupAdi);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili && sonuc.GrupId.HasValue)
         {
-            Ad = yeniGrupAdi.Trim(),
-            DavetKodu = $"{kod[..4]}-{kod[4..]}"
-        };
-        Db.Gruplar.Add(grup);
-        await Db.SaveChangesAsync();
-
-        Db.GrupUyeleri.Add(new GrupUyesi
-        {
-            GrupId = grup.Id,
-            KullaniciId = Oturum.AktifKullanici.Id,
-            GorunenAd = !string.IsNullOrWhiteSpace(Oturum.AktifKullanici.AdSoyad)
-                ? Oturum.AktifKullanici.AdSoyad
-                : (Oturum.AktifKullanici.UserName ?? "Kaptan"),
-            Rol = "Kurucu"
-        });
-        await Db.SaveChangesAsync();
-
-        await VerileriYukle();
+            yeniGrupAdi = "";
+            takimEkleAcik = false;
+            await Oturum.AktifGrupSecAsync(sonuc.GrupId.Value);
+            await VerileriYukle();
+        }
     }
 
     private async Task GrubaKatil()
     {
-        if (Oturum.AktifKullanici == null || string.IsNullOrWhiteSpace(girilenDavetKodu)) return;
+        if (Oturum.AktifKullanici == null) return;
 
-        var kod = girilenDavetKodu.Trim().ToUpper();
-        var grup = await Db.Gruplar.FirstOrDefaultAsync(g => g.DavetKodu.ToUpper() == kod);
-        if (grup == null)
+        var sonuc = await GrupYonetim.GrubaKatilAsync(Oturum.AktifKullanici, girilenDavetKodu);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili && sonuc.GrupId.HasValue)
         {
-            bilgiMesaji = "Bu davet koduna ait takım bulunamadı.";
-            return;
+            girilenDavetKodu = "";
+            takimEkleAcik = false;
+            await Oturum.AktifGrupSecAsync(sonuc.GrupId.Value);
+            await VerileriYukle();
         }
+    }
 
-        Db.GrupUyeleri.Add(new GrupUyesi
+    private async Task GruptanAyril()
+    {
+        if (Oturum.AktifKullanici == null || aktifGrup == null) return;
+
+        var sonuc = await GrupYonetim.GruptanAyrilAsync(Oturum.AktifKullanici.Id, aktifGrup.Id);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili)
         {
-            GrupId = grup.Id,
-            KullaniciId = Oturum.AktifKullanici.Id,
-            GorunenAd = !string.IsNullOrWhiteSpace(Oturum.AktifKullanici.AdSoyad)
-                ? Oturum.AktifKullanici.AdSoyad
-                : (Oturum.AktifKullanici.UserName ?? "Oyuncu"),
-            Rol = "Oyuncu"
-        });
-        await Db.SaveChangesAsync();
-
-        await VerileriYukle();
+            takimEkleAcik = false;
+            ayrilOnayAcik = false;
+            await Oturum.AktifGrupSecAsync(null);
+            await VerileriYukle();
+        }
     }
 }

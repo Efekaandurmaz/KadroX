@@ -142,7 +142,7 @@
             <div style="display:flex; align-items:center; gap:12px;">
                 <span style="font-size:20px; color:#10e856;">👥</span>
                 <div>
-                    <div style="font-size:14px; font-weight:700;">Takım &amp; Üyeler</div>
+                    <div style="font-size:14px; font-weight:700;">Takım &amp; Üyeler @(toplamTakimSayisi > 1 ? $"({toplamTakimSayisi} takım)" : "")</div>
                     <div style="font-size:11.5px; color:#94a3b8;">Oyuncu kartları, kaptan atama ve grup üyeleri</div>
                 </div>
             </div>
@@ -208,6 +208,7 @@
 
 @code {
     private GrupUyesi? aktifUyelik;
+    private int toplamTakimSayisi = 0;
     private string gorunenAd = "Oyuncu";
     private string secilenMevki = "Orta Saha";
     private bool kalecideOynar = false;
@@ -292,9 +293,8 @@
             return;
         }
 
-        aktifUyelik = await Db.GrupUyeleri
-            .Include(u => u.Grup)
-            .FirstOrDefaultAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+        aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
+        toplamTakimSayisi = await Db.GrupUyeleri.CountAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
 
         if (aktifUyelik != null)
         {

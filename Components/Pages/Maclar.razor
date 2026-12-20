@@ -859,7 +859,7 @@
     }
     else if (aktifSekme == "anket")
     {
-        @if (aktifUyelik != null && (aktifUyelik.Rol == "Kurucu" || aktifUyelik.Rol == "Kaptan"))
+        @if (aktifUyelik != null)
         {
             <div style="margin-bottom:14px;">
                 <button type="button" class="kx-btn-neon-outline" style="justify-content:center; padding:11px; font-size:14px;" @onclick="AnketFormuAcKapat">
@@ -977,7 +977,7 @@
                         <div style="font-size:12px; color:#e2e8f0; margin-bottom:8px;">
                             @string.Join(", ", oyVermeyenler.Select(u => u.GorunenAd))
                         </div>
-                        @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
+                        @if (aktifUyelik != null)
                         {
                             <button type="button" @onclick="() => WhatsAppOyHatirlatmaKopyala(anaBaslik, oyVermeyenler)"
                                     style="width:100%; padding:7px; border-radius:10px; border:1px solid #fbbf24; background:rgba(245,158,11,0.16); color:#fde68a; font-size:12px; font-weight:700; cursor:pointer;">
@@ -1126,9 +1126,7 @@
             return;
         }
 
-        aktifUyelik = await Db.GrupUyeleri
-            .Include(u => u.Grup)
-            .FirstOrDefaultAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+        aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
 
         aktifGrup = aktifUyelik?.Grup;
 

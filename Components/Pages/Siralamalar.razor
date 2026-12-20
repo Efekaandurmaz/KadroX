@@ -189,9 +189,7 @@
             return;
         }
 
-        var uyelik = await Db.GrupUyeleri
-            .Include(u => u.Grup)
-            .FirstOrDefaultAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+        var uyelik = await Oturum.AktifUyeligiGetirAsync(Db);
 
         aktifUyeId = uyelik?.Id;
         aktifGrup = uyelik?.Grup;

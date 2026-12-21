@@ -274,4 +274,56 @@ public class GrupYonetimService
 
         return (true, mesaj);
     }
+
+    public async Task<(bool Basarili, string Mesaj)> GrubuTamamenSilAsync(int islemYapanUyeId, int grupId)
+    {
+        var islemYapan = await _db.GrupUyeleri.FirstOrDefaultAsync(u => u.Id == islemYapanUyeId && u.GrupId == grupId);
+        if (islemYapan == null || islemYapan.Rol != "Kurucu")
+            return (false, "Takımı kalıcı olarak yalnızca kurucu silebilir.");
+
+        var grup = await _db.Gruplar.FindAsync(grupId);
+        if (grup == null)
+            return (false, "Takım bulunamadı.");
+
+        var grupAd = grup.Ad;
+        var uyeIdler = await _db.GrupUyeleri.Where(u => u.GrupId == grupId).Select(u => u.Id).ToListAsync();
+        var macIdler = await _db.Maclar.Where(m => m.GrupId == grupId).Select(m => m.Id).ToListAsync();
+        var anketIdler = await _db.ZamanAnketleri.Where(a => a.GrupId == grupId).Select(a => a.Id).ToListAsync();
+        var secenekIdler = await _db.AnketSecenekleri.Where(s => anketIdler.Contains(s.ZamanAnketiId)).Select(s => s.Id).ToListAsync();
+
+        var puanlar = await _db.OyuncuPuanlari
+            .Where(p => macIdler.Contains(p.MacId) || uyeIdler.Contains(p.OyVerenUyeId) || uyeIdler.Contains(p.HedefUyeId))
+            .ToListAsync();
+        _db.OyuncuPuanlari.RemoveRange(puanlar);
+
+        var katilimlar = await _db.MacKatilimlari
+            .Where(k => macIdler.Contains(k.MacId) || (k.GrupUyesiId != null && uyeIdler.Contains(k.GrupUyesiId.Value)))
+            .ToListAsync();
+        _db.MacKatilimlari.RemoveRange(katilimlar);
+
+        var oylar = await _db.AnketOylari
+            .Where(o => secenekIdler.Contains(o.AnketSecenegiId) || uyeIdler.Contains(o.GrupUyesiId))
+            .ToListAsync();
+        _db.AnketOylari.RemoveRange(oylar);
+
+        var secenekler = await _db.AnketSecenekleri.Where(s => anketIdler.Contains(s.ZamanAnketiId)).ToListAsync();
+        _db.AnketSecenekleri.RemoveRange(secenekler);
+
+        var anketler = await _db.ZamanAnketleri.Where(a => a.GrupId == grupId).ToListAsync();
+        _db.ZamanAnketleri.RemoveRange(anketler);
+
+        var maclar = await _db.Maclar.Where(m => m.GrupId == grupId).ToListAsync();
+        _db.Maclar.RemoveRange(maclar);
+
+        await _db.SaveChangesAsync();
+
+        var uyeler = await _db.GrupUyeleri.Where(u => u.GrupId == grupId).ToListAsync();
+        _db.GrupUyeleri.RemoveRange(uyeler);
+        await _db.SaveChangesAsync();
+
+        _db.Gruplar.Remove(grup);
+        await _db.SaveChangesAsync();
+
+        return (true, $"'{grupAd}' takımı ve tüm kayıtları kalıcı olarak silindi.");
+    }
 }

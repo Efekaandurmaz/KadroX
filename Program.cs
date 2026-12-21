@@ -71,7 +71,9 @@ using (var scope = app.Services.CreateScope())
                     ALTER TABLE [MacKatilimlari] ADD [SahaY] float NULL;
                 IF COL_LENGTH(N'MacKatilimlari', N'KatilimZamani') IS NULL
                     ALTER TABLE [MacKatilimlari] ADD [KatilimZamani] datetime2 NULL;
-            END");
+            END
+            IF OBJECT_ID(N'[ZamanAnketleri]', N'U') IS NOT NULL AND COL_LENGTH(N'ZamanAnketleri', N'OlusturanUyeId') IS NULL
+                ALTER TABLE [ZamanAnketleri] ADD [OlusturanUyeId] int NULL;");
     }
     catch (Exception ex)
     {

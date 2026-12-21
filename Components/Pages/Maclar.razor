@@ -107,6 +107,11 @@
                         </span>
                         @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
                         {
+                            <button type="button" class="kx-mini-action-btn" title="Maçı Düzenle"
+                                    style="padding:4px 7px; border-radius:8px; font-size:11px;"
+                                    @onclick="() => MacDuzenleAcKapat(mac)">
+                                ✏️
+                            </button>
                             <button type="button" class="kx-cancel-match-btn" title="Maçı İptal Et"
                                     @onclick="() => iptalOnayMacId = (iptalOnayMacId == mac.Id ? null : mac.Id)">
                                 🗑️ İptal
@@ -114,6 +119,35 @@
                         }
                     </div>
                 </div>
+
+                @if (macDuzenleId == mac.Id && (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan"))
+                {
+                    <div style="margin-bottom:10px; padding:10px; border-radius:12px; background:rgba(2,10,5,0.78); border:1px solid rgba(56,189,248,0.42);">
+                        <div style="font-size:12px; font-weight:800; color:#7dd3fc; margin-bottom:8px;">✏️ Maç Bilgilerini Düzenle</div>
+                        <input type="text" class="kx-input" style="padding:8px 10px; font-size:13px; margin-bottom:8px;"
+                               placeholder="Halı Saha Adı" @bind="duzenleSahaAdi" />
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                            <input type="date" class="kx-input" style="margin-bottom:0; padding:8px;" @bind="duzenleTarih" />
+                            <select class="kx-input" style="margin-bottom:0; padding:8px;" @bind="duzenleBaslangicSaat">
+                                @foreach (var saat in SaatSecenekleri)
+                                {
+                                    <option value="@saat">@SaatAraligi(saat)</option>
+                                }
+                            </select>
+                        </div>
+                        <select class="kx-input" style="margin-bottom:8px; padding:8px;" @bind="duzenleKontenjan">
+                            <option value="10">Kontenjan: 10 Kişi (5v5)</option>
+                            <option value="12">Kontenjan: 12 Kişi (6v6)</option>
+                            <option value="14">Kontenjan: 14 Kişi (7v7)</option>
+                            <option value="16">Kontenjan: 16 Kişi (8v8)</option>
+                            <option value="18">Kontenjan: 18 Kişi (9v9)</option>
+                        </select>
+                        <div style="display:flex; gap:8px; justify-content:flex-end;">
+                            <button type="button" class="kx-subtle-link-btn" @onclick="() => macDuzenleId = null">Vazgeç</button>
+                            <button type="button" class="kx-btn-small" @onclick="() => MacDuzenleKaydet(mac.Id)">Kaydet</button>
+                        </div>
+                    </div>
+                }
 
                 @if (iptalOnayMacId == mac.Id && (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan"))
                 {
@@ -526,12 +560,21 @@
                                                 <span class="kx-rate-deck-count">
                                                     @(guvenliIdx < toplamKart ? $"Oyuncu {guvenliIdx + 1} / {toplamKart}" : $"✅ Özet ({puanTaslaklari.Count}/{toplamKart})")
                                                 </span>
-                                                @if (puanTaslaklari.Any() && guvenliIdx < toplamKart)
-                                                {
-                                                    <button type="button" class="kx-rate-quick-save" @onclick="() => PuanlariKaydet(mac.Id)">
-                                                        ✓ Kaydet (@puanTaslaklari.Count)
-                                                    </button>
-                                                }
+                                                <div style="display:flex; align-items:center; gap:6px;">
+                                                    @if (benPuanVerdimMi)
+                                                    {
+                                                        <button type="button" class="kx-cancel-match-btn" style="padding:3px 8px; font-size:10.5px;"
+                                                                @onclick="() => PuanlarimiTemizle(mac.Id)">
+                                                            🗑️ Puanlarımı Sil
+                                                        </button>
+                                                    }
+                                                    @if (puanTaslaklari.Any() && guvenliIdx < toplamKart)
+                                                    {
+                                                        <button type="button" class="kx-rate-quick-save" @onclick="() => PuanlariKaydet(mac.Id)">
+                                                            ✓ Kaydet (@puanTaslaklari.Count)
+                                                        </button>
+                                                    }
+                                                </div>
                                             </div>
 
                                             <div class="kx-rate-progress-track">
@@ -785,6 +828,10 @@
                                                                     <button type="button" class="kx-roster-btn minus" @onclick="() => GolAzalt(oyuncu.Id)">-1</button>
                                                                 }
                                                                 <button type="button" class="kx-roster-btn plus-siyah" @onclick="() => GolEkle(oyuncu.Id)">+1</button>
+                                                                @if (skorDuzenleMacIdler.Contains(mac.Id))
+                                                                {
+                                                                    <button type="button" class="kx-roster-btn remove" title="Kadrodan Çıkar" @onclick="() => OyuncuyuKadrodanCikar(oyuncu.Id)">✕</button>
+                                                                }
                                                             }
                                                         </div>
                                                     </div>
@@ -826,6 +873,10 @@
                                                                     <button type="button" class="kx-roster-btn minus" @onclick="() => GolAzalt(oyuncu.Id)">-1</button>
                                                                 }
                                                                 <button type="button" class="kx-roster-btn plus-mavi" @onclick="() => GolEkle(oyuncu.Id)">+1</button>
+                                                                @if (skorDuzenleMacIdler.Contains(mac.Id))
+                                                                {
+                                                                    <button type="button" class="kx-roster-btn remove" title="Kadrodan Çıkar" @onclick="() => OyuncuyuKadrodanCikar(oyuncu.Id)">✕</button>
+                                                                }
                                                             }
                                                         </div>
                                                     </div>
@@ -851,6 +902,31 @@
                                     <div style="font-size:12.5px; color:#64748b; text-align:center; padding:8px 0;">Katılım bilgisi yok.</div>
                                 }
                             </div>
+
+                            @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
+                            {
+                                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+                                    <button type="button" class="kx-mini-action-btn" style="padding:8px; border-radius:10px; font-size:12px;"
+                                            @onclick="() => MaciYenidenAc(mac.Id)">
+                                        ↩️ Maçı Yeniden Aç
+                                    </button>
+                                    <button type="button" class="kx-mini-danger-btn" style="padding:8px; border-radius:10px; font-size:12px;"
+                                            @onclick="() => bitenMacSilOnayId = (bitenMacSilOnayId == mac.Id ? null : mac.Id)">
+                                        🗑️ Maçı Sil
+                                    </button>
+                                </div>
+
+                                @if (bitenMacSilOnayId == mac.Id)
+                                {
+                                    <div class="kx-confirm-bar" style="margin-top:8px;">
+                                        <span>Bu maç, skor ve tüm puanlarıyla silinsin mi?</span>
+                                        <div style="display:flex; gap:6px; flex-shrink:0;">
+                                            <button type="button" class="kx-mini-danger-btn" @onclick="() => MacIptalEt(mac.Id)">Evet, Sil</button>
+                                            <button type="button" class="kx-subtle-link-btn" @onclick="() => bitenMacSilOnayId = null">Vazgeç</button>
+                                        </div>
+                                    </div>
+                                }
+                            }
                         </div>
                     }
                 </div>
@@ -933,10 +1009,30 @@
                         <div style="font-size:16px; font-weight:700; color:#fff;">📊 @anaBaslik</div>
                         <div style="font-size:12px; color:#94a3b8;">Sana uyan tüm saha/saat seçeneklerine oy ver</div>
                     </div>
-                    <span style="font-size:11.5px; padding:4px 10px; border-radius:99px; background:rgba(16,232,86,0.15); color:#4ade80;">
-                        @(anket.Kapandi ? "Tamamlandı" : "Oylamada")
-                    </span>
+                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                        <span style="font-size:11.5px; padding:4px 10px; border-radius:99px; background:rgba(16,232,86,0.15); color:#4ade80;">
+                            @(anket.Kapandi ? "Tamamlandı" : "Oylamada")
+                        </span>
+                        @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan" || (anket.OlusturanUyeId.HasValue && anket.OlusturanUyeId == aktifUyelik?.Id))
+                        {
+                            <button type="button" class="kx-cancel-match-btn" title="Anketi Sil"
+                                    @onclick="() => anketSilOnayId = (anketSilOnayId == anket.Id ? null : anket.Id)">
+                                🗑️ Sil
+                            </button>
+                        }
+                    </div>
                 </div>
+
+                @if (anketSilOnayId == anket.Id)
+                {
+                    <div class="kx-confirm-bar" style="margin-bottom:10px;">
+                        <span>Bu anketi ve verilen oyları silmek istediğine emin misin?</span>
+                        <div style="display:flex; gap:6px; flex-shrink:0;">
+                            <button type="button" class="kx-mini-danger-btn" @onclick="() => AnketSil(anket.Id)">Evet, Sil</button>
+                            <button type="button" class="kx-subtle-link-btn" @onclick="() => anketSilOnayId = null">Vazgeç</button>
+                        </div>
+                    </div>
+                }
 
                 @foreach (var sec in anket.Secenekler.OrderBy(s => s.OnerilenTarih))
                 {
@@ -1065,6 +1161,13 @@
     private HashSet<int> acikBitenMacIdler = new();
     private HashSet<int> skorDuzenleMacIdler = new();
     private int? iptalOnayMacId = null;
+    private int? bitenMacSilOnayId = null;
+    private int? anketSilOnayId = null;
+    private int? macDuzenleId = null;
+    private string duzenleSahaAdi = "";
+    private DateTime duzenleTarih = DateTime.Today;
+    private int duzenleBaslangicSaat = 19;
+    private int duzenleKontenjan = 14;
     private int? golAnimMacId = null;
     private string? golAnimTakim = null;
     private int golAnimTick = 0;
@@ -1578,6 +1681,14 @@
         string? yukselenAd = null;
         if (mac != null && kayit.Cevap == "Geliyor")
         {
+            if (mac.Durum == "Oynandi" && kayit.Gol > 0)
+            {
+                if (kayit.Takim == "A")
+                    mac.SkorA = Math.Max(0, (mac.SkorA ?? 0) - kayit.Gol);
+                else if (kayit.Takim == "B")
+                    mac.SkorB = Math.Max(0, (mac.SkorB ?? 0) - kayit.Gol);
+            }
+
             var kontenjan = mac.Kontenjan > 0 ? mac.Kontenjan : 14;
             var sirali = SiraliGelenler(mac);
             var idx = sirali.FindIndex(k => k.Id == kayit.Id);
@@ -1713,8 +1824,106 @@
         }
 
         iptalOnayMacId = null;
+        bitenMacSilOnayId = null;
+        macDuzenleId = null;
         sahaGorunumuMacIdler.Remove(macId);
-        bilgiMesaji = "Maç iptal edildi ve listeden kaldırıldı.";
+        acikBitenMacIdler.Remove(macId);
+        skorDuzenleMacIdler.Remove(macId);
+        bilgiMesaji = "Maç kalıcı olarak silindi.";
+        await VerileriYukle();
+    }
+
+    private void MacDuzenleAcKapat(Mac mac)
+    {
+        if (macDuzenleId == mac.Id)
+        {
+            macDuzenleId = null;
+            return;
+        }
+        macDuzenleId = mac.Id;
+        duzenleSahaAdi = mac.SahaAdi;
+        duzenleTarih = mac.Tarih.Date;
+        duzenleBaslangicSaat = mac.Tarih.Hour;
+        duzenleKontenjan = mac.Kontenjan > 0 ? mac.Kontenjan : 14;
+    }
+
+    private async Task MacDuzenleKaydet(int macId)
+    {
+        if (aktifUyelik?.Rol != "Kurucu" && aktifUyelik?.Rol != "Kaptan") return;
+        if (string.IsNullOrWhiteSpace(duzenleSahaAdi)) return;
+
+        var mac = await Db.Maclar.FindAsync(macId);
+        if (mac == null) return;
+
+        mac.SahaAdi = duzenleSahaAdi.Trim();
+        mac.Tarih = DateTime.SpecifyKind(duzenleTarih.Date.AddHours(duzenleBaslangicSaat), DateTimeKind.Utc);
+        mac.Kontenjan = duzenleKontenjan;
+
+        await Db.SaveChangesAsync();
+        macDuzenleId = null;
+        bilgiMesaji = "Maç bilgileri güncellendi.";
+        await VerileriYukle();
+    }
+
+    private async Task MaciYenidenAc(int macId)
+    {
+        if (aktifUyelik?.Rol != "Kurucu" && aktifUyelik?.Rol != "Kaptan") return;
+        var mac = await Db.Maclar.FindAsync(macId);
+        if (mac == null) return;
+
+        mac.Durum = "Planlandi";
+        await Db.SaveChangesAsync();
+        acikBitenMacIdler.Remove(macId);
+        bitenMacSilOnayId = null;
+        skorDuzenleMacIdler.Remove(macId);
+        bilgiMesaji = "Maç tekrar yaklaşan maçlara alındı.";
+        await VerileriYukle();
+    }
+
+    private async Task PuanlarimiTemizle(int macId)
+    {
+        if (aktifUyelik == null) return;
+        var oylar = await Db.OyuncuPuanlari
+            .Where(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id)
+            .ToListAsync();
+
+        foreach (var oy in oylar)
+        {
+            if (oy.MacinOyuncusuMu)
+                oy.Puan = 0;
+            else
+                Db.OyuncuPuanlari.Remove(oy);
+        }
+
+        await Db.SaveChangesAsync();
+        puanTaslaklari.Clear();
+        puanlananMacId = null;
+        puanKartIndex = 0;
+        bilgiMesaji = "Bu maç için verdiğin puanlar silindi.";
+        await VerileriYukle();
+    }
+
+    private async Task AnketSil(int anketId)
+    {
+        var anket = await Db.ZamanAnketleri
+            .Include(a => a.Secenekler)
+                .ThenInclude(s => s.Oylar)
+            .FirstOrDefaultAsync(a => a.Id == anketId);
+        if (anket == null) return;
+
+        var yetkili = aktifUyelik?.Rol == "Kurucu"
+            || aktifUyelik?.Rol == "Kaptan"
+            || (anket.OlusturanUyeId.HasValue && anket.OlusturanUyeId == aktifUyelik?.Id);
+        if (!yetkili) return;
+
+        var oylar = anket.Secenekler.SelectMany(s => s.Oylar).ToList();
+        Db.AnketOylari.RemoveRange(oylar);
+        Db.AnketSecenekleri.RemoveRange(anket.Secenekler);
+        Db.ZamanAnketleri.Remove(anket);
+        await Db.SaveChangesAsync();
+
+        anketSilOnayId = null;
+        bilgiMesaji = "Anket silindi.";
         await VerileriYukle();
     }
 
@@ -1819,7 +2028,8 @@
             GrupId = aktifGrup.Id,
             SahaAdi = baslik,
             BitisTarihi = DateTime.UtcNow.AddDays(3),
-            Kapandi = false
+            Kapandi = false,
+            OlusturanUyeId = aktifUyelik?.Id
         };
 
         foreach (var item in gecerliSecenekler)

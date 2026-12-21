@@ -184,6 +184,28 @@
                     </div>
                 </div>
             }
+
+            @if (aktifUyelik?.Rol == "Kurucu" && uyeler.Count > 1)
+            {
+                <div style="margin-top:8px;">
+                    @if (!takimSilOnayAcik)
+                    {
+                        <button type="button" class="kx-leave-team-btn" style="border-style:dashed; opacity:0.9;" @onclick="() => takimSilOnayAcik = true">
+                            🗑️ Takımı Kalıcı Olarak Sil
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="kx-confirm-bar" style="flex-direction:column; align-items:stretch;">
+                            <span><strong>@aktifGrup.Ad</strong> takımı, tüm maçlar, anketler ve reytinglerle birlikte <strong>kalıcı olarak silinecek</strong>. Emin misin?</span>
+                            <div style="display:flex; gap:8px; justify-content:flex-end;">
+                                <button type="button" class="kx-mini-danger-btn" @onclick="GrubuTamamenSil">Evet, Kalıcı Sil</button>
+                                <button type="button" class="kx-subtle-link-btn" @onclick="() => takimSilOnayAcik = false">Vazgeç</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
         </div>
     }
 </div>
@@ -208,6 +230,7 @@
     private string girilenDavetKodu = "";
     private bool takimEkleAcik = false;
     private bool ayrilOnayAcik = false;
+    private bool takimSilOnayAcik = false;
     private bool kopyalandi = false;
     private int? silOnayUyeId = null;
     private string bilgiMesaji = "";
@@ -383,6 +406,19 @@
         if (sonuc.Basarili)
         {
             ayrilOnayAcik = false;
+            await Oturum.AktifGrupSecAsync(null);
+            Nav.NavigateTo("");
+        }
+    }
+
+    private async Task GrubuTamamenSil()
+    {
+        if (aktifUyelik == null || aktifGrup == null) return;
+        var sonuc = await GrupYonetim.GrubuTamamenSilAsync(aktifUyelik.Id, aktifGrup.Id);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili)
+        {
+            takimSilOnayAcik = false;
             await Oturum.AktifGrupSecAsync(null);
             Nav.NavigateTo("");
         }

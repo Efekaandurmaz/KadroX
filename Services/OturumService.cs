@@ -211,6 +211,8 @@ public class OturumService
         OnChange?.Invoke();
     }
 
+    public void BildirimleriYenile() => OnChange?.Invoke();
+
     public async Task<GrupUyesi?> AktifUyeligiGetirAsync(ApplicationDbContext db)
     {
         if (AktifKullanici == null) return null;

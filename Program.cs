@@ -1,13 +1,19 @@
+using System.Globalization;
 using KadroX.Components;
 using KadroX.Data;
 using KadroX.Models;
 using KadroX.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var trCulture = new CultureInfo("tr-TR");
+CultureInfo.DefaultThreadCurrentCulture = trCulture;
+CultureInfo.DefaultThreadCurrentUICulture = trCulture;
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -82,6 +88,15 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseForwardedHeaders();
+
+var locOptions = new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(trCulture),
+    SupportedCultures = new[] { trCulture },
+    SupportedUICultures = new[] { trCulture }
+};
+locOptions.RequestCultureProviders.Clear();
+app.UseRequestLocalization(locOptions);
 
 if (!app.Environment.IsDevelopment())
 {

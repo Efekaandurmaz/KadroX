@@ -1,6 +1,9 @@
 @inherits LayoutComponentBase
 @implements IAsyncDisposable
+@using Microsoft.EntityFrameworkCore
+@using KadroX.Data
 @inject KadroX.Services.OturumService Oturum
+@inject IServiceScopeFactory ScopeFactory
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -25,7 +28,13 @@
                 <span>Ana Sayfa</span>
             </NavLink>
             <NavLink href="maclar" class="kx-nav-item">
-                <span class="kx-nav-icon">⚽</span>
+                <span class="kx-nav-icon kx-nav-icon-wrap">
+                    ⚽
+                    @if (bekleyenBildirimSayisi > 0)
+                    {
+                        <span class="kx-nav-badge" aria-label="@bekleyenBildirimSayisi bekleyen işlem">@(bekleyenBildirimSayisi > 9 ? "9+" : bekleyenBildirimSayisi.ToString())</span>
+                    }
+                </span>
                 <span>Maçlar</span>
             </NavLink>
             <NavLink href="siralamalar" class="kx-nav-item">
@@ -56,12 +65,15 @@
     private bool navJsAttached = false;
     private bool pendingSync = false;
     private int pendingDirection = 0;
+    private int bekleyenBildirimSayisi = 0;
+    private bool bildirimYukleniyor = false;
 
     protected override void OnInitialized()
     {
         RouteDurumunuGuncelle(ilkYukleme: true);
         Oturum.OnChange += HandleOturumDegisti;
         Nav.LocationChanged += HandleLocationChanged;
+        _ = BildirimSayisiniGuncelleAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -126,12 +138,107 @@
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         RouteDurumunuGuncelle();
+        _ = BildirimSayisiniGuncelleAsync();
         _ = InvokeAsync(StateHasChanged);
     }
 
     private void HandleOturumDegisti()
     {
+        _ = BildirimSayisiniGuncelleAsync();
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task BildirimSayisiniGuncelleAsync()
+    {
+        if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+        {
+            if (bekleyenBildirimSayisi != 0)
+            {
+                bekleyenBildirimSayisi = 0;
+                await InvokeAsync(StateHasChanged);
+            }
+            return;
+        }
+
+        if (bildirimYukleniyor) return;
+        bildirimYukleniyor = true;
+
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            var uyelikler = await db.GrupUyeleri
+                .AsNoTracking()
+                .Where(u => u.KullaniciId == Oturum.AktifKullanici.Id)
+                .OrderBy(u => u.Id)
+                .ToListAsync();
+
+            if (!uyelikler.Any())
+            {
+                bekleyenBildirimSayisi = 0;
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+
+            var aktifUyelik = Oturum.AktifGrupId.HasValue
+                ? uyelikler.FirstOrDefault(u => u.GrupId == Oturum.AktifGrupId.Value) ?? uyelikler[0]
+                : uyelikler[0];
+
+            var toplam = 0;
+
+            var acikAnketler = await db.ZamanAnketleri
+                .AsNoTracking()
+                .Where(a => a.GrupId == aktifUyelik.GrupId && !a.Kapandi)
+                .Include(a => a.Secenekler)
+                    .ThenInclude(s => s.Oylar)
+                .ToListAsync();
+
+            toplam += acikAnketler.Count(a =>
+                !a.Secenekler.SelectMany(s => s.Oylar).Any(o => o.GrupUyesiId == aktifUyelik.Id));
+
+            var maclar = await db.Maclar
+                .AsNoTracking()
+                .Where(m => m.GrupId == aktifUyelik.GrupId)
+                .Include(m => m.Katilimlar)
+                .ToListAsync();
+
+            toplam += maclar.Count(m =>
+                m.Durum == "Planlandi" &&
+                !m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && (k.Cevap == "Geliyor" || k.Cevap == "Gelmiyor")));
+
+            var katildigimBitenMaclar = maclar
+                .Where(m => m.Durum == "Oynandi"
+                    && m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
+                    && m.Katilimlar.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id && k.Cevap == "Geliyor"))
+                .ToList();
+
+            if (katildigimBitenMaclar.Any())
+            {
+                var bitenIdler = katildigimBitenMaclar.Select(m => m.Id).ToList();
+                var benimOylarim = await db.OyuncuPuanlari
+                    .AsNoTracking()
+                    .Where(p => bitenIdler.Contains(p.MacId) && p.OyVerenUyeId == aktifUyelik.Id)
+                    .ToListAsync();
+
+                foreach (var m in katildigimBitenMaclar)
+                {
+                    var mOylar = benimOylarim.Where(p => p.MacId == m.Id).ToList();
+                    if (!mOylar.Any(p => p.MacinOyuncusuMu) || !mOylar.Any(p => p.Puan > 0))
+                        toplam++;
+                }
+            }
+
+            bekleyenBildirimSayisi = toplam;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+        }
+        finally
+        {
+            bildirimYukleniyor = false;
+        }
     }
 
     [JSInvokable]

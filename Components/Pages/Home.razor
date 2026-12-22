@@ -1,4 +1,5 @@
 @page "/"
+@using System.Globalization
 @using Microsoft.EntityFrameworkCore
 @using KadroX.Data
 @using KadroX.Models
@@ -131,7 +132,7 @@
 
                 <div style="font-size:13px; color:#e2e8f0; margin-bottom:8px;">
                     🏟️ <strong>@bekleyenOylamaMac.SahaAdi</strong>
-                    <span style="color:#94a3b8; font-size:12px;"> • @bekleyenOylamaMac.Tarih.ToString("dd MMM ddd")</span>
+                    <span style="color:#94a3b8; font-size:12px;"> • @bekleyenOylamaMac.Tarih.ToString("dd MMM ddd", TrCulture)</span>
                     @if (bekleyenOylamaSayisi > 1)
                     {
                         <span style="font-size:11px; color:#fde047; margin-left:6px;">(+@(bekleyenOylamaSayisi - 1) maç daha)</span>
@@ -166,13 +167,51 @@
             </div>
         }
 
+        @if (acikAnketler.Any())
+        {
+            var ilkAnket = acikAnketler[0];
+            var anketBaslik = ilkAnket.SahaAdi.Contains("||") ? ilkAnket.SahaAdi.Split("||")[0] : ilkAnket.SahaAdi;
+            var oyVerenKisiSayisi = ilkAnket.Secenekler.SelectMany(s => s.Oylar).Select(o => o.GrupUyesiId).Distinct().Count();
+            var benOyVerdimMi = aktifUyelik != null && ilkAnket.Secenekler.SelectMany(s => s.Oylar).Any(o => o.GrupUyesiId == aktifUyelik.Id);
+
+            <div class="kx-card kx-poll-alert-card">
+                <div class="kx-card-header" style="margin-bottom:6px;">
+                    <div class="kx-card-title" style="color:#4ade80;">📊 Saha &amp; Saat Anketi Açık!</div>
+                    <span class="kx-reminder-chip @(benOyVerdimMi ? "voted" : "motm")" style="margin:0;">
+                        @(benOyVerdimMi ? "✓ Oyun Kayıtlı" : "🔔 Oyun Bekleniyor")
+                    </span>
+                </div>
+
+                <div style="font-size:13.5px; color:#f8fafc; font-weight:700; margin-bottom:4px;">
+                    @anketBaslik
+                    @if (acikAnketler.Count > 1)
+                    {
+                        <span style="font-size:11px; color:#4ade80; font-weight:600; margin-left:6px;">(+@(acikAnketler.Count - 1) anket daha)</span>
+                    }
+                </div>
+                <div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">
+                    @ilkAnket.Secenekler.Count seçenek • @oyVerenKisiSayisi / @grupUyeSayisi kişi oy verdi
+                </div>
+
+                <div class="kx-reminder-actions two">
+                    <a href="maclar?sekme=anket" class="kx-btn-neon-primary" style="padding:10px 8px; font-size:13px; text-decoration:none; text-align:center;">
+                        @(benOyVerdimMi ? "📊 Anketi Gör" : "🗳️ Hemen Oy Ver")
+                    </a>
+                    <button type="button" class="kx-wa-share-btn" @onclick="() => AnketiWhatsAppDuyur(ilkAnket)">
+                        📢 WhatsApp'ta Duyur
+                    </button>
+                </div>
+            </div>
+        }
+
         @if (siradakiMac != null)
         {
             var gelenler = siradakiMac.Katilimlar.Where(k => k.Cevap == "Geliyor").ToList();
+            var benimCevap = siradakiMac.Katilimlar.FirstOrDefault(k => k.GrupUyesiId == aktifUyelik?.Id)?.Cevap;
             <div class="kx-card">
                 <div class="kx-card-header">
                     <div class="kx-card-title">📅 Yaklaşan Maç</div>
-                    <a href="maclar" class="kx-card-meta">@siradakiMac.Tarih.ToString("dd MMM ddd") • @SaatAraligi(siradakiMac.Tarih) &gt;</a>
+                    <a href="maclar" class="kx-card-meta">@siradakiMac.Tarih.ToString("dd MMM ddd", TrCulture) • @SaatAraligi(siradakiMac.Tarih) &gt;</a>
                 </div>
 
                 <div class="kx-vs-row">
@@ -191,7 +230,11 @@
                     📍 @siradakiMac.SahaAdi
                 </div>
 
-                <a href="maclar" class="kx-btn-neon-primary">✓ Katılımı Bildir</a>
+                <a href="maclar" class="kx-btn-neon-primary">
+                    @(string.IsNullOrEmpty(benimCevap)
+                        ? "🔔 Katılımını Bildir (Geliyorum / Yokum)"
+                        : (benimCevap == "Geliyor" ? "✓ Kadrodasın — Maç Detayına Git" : "✕ Yokum Dedin — Durumu Değiştir"))
+                </a>
             </div>
 
             var kontenjan = siradakiMac.Kontenjan > 0 ? siradakiMac.Kontenjan : 14;
@@ -277,7 +320,7 @@
                     </div>
                     <div style="text-align:center;">
                         <div style="font-size:24px; font-weight:900; color:#fff;">@(sonOynananMac.SkorA ?? 0) - @(sonOynananMac.SkorB ?? 0)</div>
-                        <div style="font-size:11px; color:#94a3b8;">@sonOynananMac.Tarih.ToString("dd MMM ddd") • @SaatAraligi(sonOynananMac.Tarih)</div>
+                        <div style="font-size:11px; color:#94a3b8;">@sonOynananMac.Tarih.ToString("dd MMM ddd", TrCulture) • @SaatAraligi(sonOynananMac.Tarih)</div>
                     </div>
                     <div class="kx-team-badge-wrap">
                         <div class="kx-badge-circle kx-badge-mavi" style="width:44px; height:44px;"></div>
@@ -290,9 +333,12 @@
 </div>
 
 @code {
+    private static readonly CultureInfo TrCulture = new("tr-TR");
     private Grup? aktifGrup;
     private GrupUyesi? aktifUyelik;
     private List<GrupUyesi> tumUyelikler = new();
+    private List<ZamanAnketi> acikAnketler = new();
+    private int grupUyeSayisi = 0;
     private Mac? siradakiMac;
     private Mac? sonOynananMac;
     private Mac? bekleyenOylamaMac;
@@ -327,6 +373,8 @@
 
         siradakiMac = null;
         sonOynananMac = null;
+        acikAnketler = new();
+        grupUyeSayisi = 0;
         golKraliAd = "—";
         enCokGol = 0;
         motmLiderAd = "—";
@@ -347,6 +395,14 @@
         aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
         aktifGrup = aktifUyelik?.Grup;
         if (aktifGrup == null) return;
+
+        grupUyeSayisi = await Db.GrupUyeleri.CountAsync(u => u.GrupId == aktifGrup.Id);
+        acikAnketler = await Db.ZamanAnketleri
+            .Where(a => a.GrupId == aktifGrup.Id && !a.Kapandi)
+            .Include(a => a.Secenekler)
+                .ThenInclude(s => s.Oylar)
+            .OrderByDescending(a => a.Id)
+            .ToListAsync();
 
         var maclar = await Db.Maclar
             .Where(m => m.GrupId == aktifGrup.Id)
@@ -455,6 +511,42 @@
     }
 
     private static string SaatAraligi(DateTime tarih) => $"{tarih:HH:mm} - {tarih.AddHours(1):HH:mm}";
+
+    private static Dictionary<int, string> SahaHaritasiniCoz(string hamMetin)
+    {
+        var sonuc = new Dictionary<int, string>();
+        if (!hamMetin.Contains("||")) return sonuc;
+
+        var parcalar = hamMetin.Split("||")[1].Split(';', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var p in parcalar)
+        {
+            var kv = p.Split(':', 2);
+            if (kv.Length == 2 && int.TryParse(kv[0], out var id))
+                sonuc[id] = kv[1];
+        }
+        return sonuc;
+    }
+
+    private async Task AnketiWhatsAppDuyur(ZamanAnketi anket)
+    {
+        var anaBaslik = anket.SahaAdi.Contains("||") ? anket.SahaAdi.Split("||")[0] : anket.SahaAdi;
+        var sahaHaritasi = SahaHaritasiniCoz(anket.SahaAdi);
+        var satirlar = anket.Secenekler
+            .OrderBy(s => s.OnerilenTarih)
+            .Select(s =>
+            {
+                var saha = sahaHaritasi.TryGetValue(s.Id, out var ozel) ? ozel : anaBaslik;
+                return $"• {saha} — {s.OnerilenTarih.ToString("dd MMMM dddd", TrCulture)} • {SaatAraligi(s.OnerilenTarih)}";
+            });
+        var link = $"{Nav.BaseUri.TrimEnd('/')}/maclar?sekme=anket";
+        var metin = $"📊 *KadroX Saha & Saat Anketi*\n" +
+                    $"*{anaBaslik}*\n\n" +
+                    $"{string.Join("\n", satirlar)}\n\n" +
+                    $"Uygun olduğun tüm seçeneklere oy ver:\n{link}";
+
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", metin);
+        bilgiMesaji = "Anket duyurusu kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
+    }
 
     private string BasHarfler(string ad)
     {

@@ -1,4 +1,5 @@
 @page "/maclar"
+@using System.Globalization
 @using Microsoft.EntityFrameworkCore
 @using KadroX.Data
 @using KadroX.Models
@@ -15,6 +16,9 @@
         </div>
     </div>
 
+    @{
+        var oyBekleyenAnketSayisi = anketler.Count(a => !a.Kapandi && aktifUyelik != null && !a.Secenekler.SelectMany(s => s.Oylar).Any(o => o.GrupUyesiId == aktifUyelik.Id));
+    }
     <div class="kx-seg-tabs" style="--kx-seg: @(aktifSekme == "anket" ? 1 : 0);">
         <div class="kx-seg-slider" aria-hidden="true"></div>
         <button type="button" class="kx-seg-btn @(aktifSekme == "maclar" ? "active" : "")" @onclick="SekmeMaclar">
@@ -22,6 +26,10 @@
         </button>
         <button type="button" class="kx-seg-btn @(aktifSekme == "anket" ? "active" : "")" @onclick="SekmeAnket">
             📊 Saha &amp; Saat Anketi (@anketler.Count)
+            @if (oyBekleyenAnketSayisi > 0)
+            {
+                <span class="kx-tab-badge">@oyBekleyenAnketSayisi</span>
+            }
         </button>
     </div>
 
@@ -36,6 +44,69 @@
     }
     else if (aktifSekme == "maclar")
     {
+        var acikAnketVar = anketler.Any(a => !a.Kapandi);
+        var oyBekleyenBitenMaclar = maclar
+            .Where(m => m.Durum == "Oynandi"
+                && aktifUyelik != null
+                && m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
+                && m.Katilimlar.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id && k.Cevap == "Geliyor")
+                && (!macBazliPuanlar.TryGetValue(m.Id, out var mpB)
+                    || !mpB.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)
+                    || !mpB.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0)))
+            .OrderByDescending(m => m.Tarih)
+            .ToList();
+
+        @if (acikAnketVar)
+        {
+            <button type="button" class="kx-inline-alert-banner poll" @onclick="SekmeAnket">
+                <div class="kx-inline-alert-left">
+                    <div class="kx-inline-alert-title">📊 Açık Saha &amp; Saat Anketi Var!</div>
+                    <div class="kx-inline-alert-sub">
+                        @(oyBekleyenAnketSayisi > 0
+                            ? "Henüz oy vermedin — hemen dokun ve uygun saatlerini seç!"
+                            : "Açık anketi görüntüle ve kimin nereye oy verdiğine bak.")
+                    </div>
+                </div>
+                <span class="kx-inline-alert-cta">@(oyBekleyenAnketSayisi > 0 ? "Oy Ver →" : "Gör →")</span>
+            </button>
+        }
+
+        @if (oyBekleyenBitenMaclar.Any() && aktifUyelik != null)
+        {
+            var bekleyenMac = oyBekleyenBitenMaclar[0];
+            var bPuanlar = macBazliPuanlar.TryGetValue(bekleyenMac.Id, out var bp) ? bp : new List<OyuncuPuani>();
+            var bMotmEksik = !bPuanlar.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu);
+            var bPuanEksik = !bPuanlar.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0);
+            <div class="kx-inline-alert-banner vote">
+                <div class="kx-inline-alert-left" style="width:100%;">
+                    <div class="kx-inline-alert-title" style="color:#fde047;">
+                        🔔 Maç Sonu Oylaması Bekliyor!
+                        @if (oyBekleyenBitenMaclar.Count > 1)
+                        {
+                            <span style="font-size:11px; font-weight:700;">(+@(oyBekleyenBitenMaclar.Count - 1) maç)</span>
+                        }
+                    </div>
+                    <div class="kx-inline-alert-sub">
+                        🏟️ <strong>@bekleyenMac.SahaAdi</strong> • @bekleyenMac.Tarih.ToString("dd MMM ddd", TrCulture)
+                    </div>
+                    <div class="kx-reminder-actions @(bMotmEksik && bPuanEksik ? "two" : "one")" style="margin-top:8px;">
+                        @if (bMotmEksik)
+                        {
+                            <button type="button" class="kx-btn-motm" style="padding:8px 6px; font-size:12px;" @onclick="() => MotmVeAc(bekleyenMac.Id)">
+                                👑 Maçın Oyuncusu
+                            </button>
+                        }
+                        @if (bPuanEksik)
+                        {
+                            <button type="button" class="kx-btn-rate" style="padding:8px 6px; font-size:12px;" @onclick="() => PuanVeAc(bekleyenMac)">
+                                ⭐ Oyuncuları Puanla
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
         @if (aktifUyelik != null && (aktifUyelik.Rol == "Kurucu" || aktifUyelik.Rol == "Kaptan"))
         {
             <div style="margin-bottom:14px;">
@@ -51,7 +122,12 @@
                 <h3 style="margin:0 0 12px; font-size:16px; color:#fff;">Yeni Maç Planla</h3>
                 <input type="text" class="kx-input" placeholder="Halı Saha Adı (Örn: FC Halı Saha)" @bind="sahaAdi" />
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
-                    <input type="date" class="kx-input" style="margin-bottom:0;" @bind="macTarihi" />
+                    <select class="kx-input" style="margin-bottom:0;" @bind="macTarihiStr">
+                        @foreach (var gun in TarihSecenekleri(TarihKeyCoz(macTarihiStr, DateTime.Today.AddDays(1))))
+                        {
+                            <option value="@TarihKey(gun)">@TurkceTarihEtiketi(gun)</option>
+                        }
+                    </select>
                     <select class="kx-input" style="margin-bottom:0;" @bind="macBaslangicSaat">
                         @foreach (var saat in SaatSecenekleri)
                         {
@@ -99,7 +175,7 @@
                 <div class="kx-card-header" style="margin-bottom:10px; align-items:flex-start;">
                     <div>
                         <div style="font-size:16px; font-weight:700; color:#fff;">🏟️ @mac.SahaAdi</div>
-                        <div style="font-size:12.5px; color:#4ade80; margin-top:2px;">@mac.Tarih.ToString("dd MMMM dddd") • @SaatAraligi(mac.Tarih)</div>
+                        <div style="font-size:12.5px; color:#4ade80; margin-top:2px;">@mac.Tarih.ToString("dd MMMM dddd", TrCulture) • @SaatAraligi(mac.Tarih)</div>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                         <span style="font-size:11.5px; padding:4px 10px; border-radius:99px; background:rgba(16,232,86,0.15); border:1px solid rgba(16,232,86,0.4); color:#4ade80;">
@@ -127,7 +203,12 @@
                         <input type="text" class="kx-input" style="padding:8px 10px; font-size:13px; margin-bottom:8px;"
                                placeholder="Halı Saha Adı" @bind="duzenleSahaAdi" />
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-                            <input type="date" class="kx-input" style="margin-bottom:0; padding:8px;" @bind="duzenleTarih" />
+                            <select class="kx-input" style="margin-bottom:0; padding:8px;" @bind="duzenleTarihStr">
+                                @foreach (var gun in TarihSecenekleri(TarihKeyCoz(duzenleTarihStr, DateTime.Today)))
+                                {
+                                    <option value="@TarihKey(gun)">@TurkceTarihEtiketi(gun)</option>
+                                }
+                            </select>
                             <select class="kx-input" style="margin-bottom:0; padding:8px;" @bind="duzenleBaslangicSaat">
                                 @foreach (var saat in SaatSecenekleri)
                                 {
@@ -209,6 +290,10 @@
                         ✕ Yokum
                     </button>
                 </div>
+
+                <button type="button" class="kx-wa-share-btn" style="width:100%; margin-bottom:10px;" @onclick="() => WhatsAppMacDuyurKopyala(mac)">
+                    📢 Maçı WhatsApp'ta Duyur
+                </button>
 
                 @if (benimYedekSira > 0)
                 {
@@ -460,13 +545,24 @@
                 var motmOzetAd = enCokMotmOy > 0
                     ? string.Join(", ", motmOzetGruplari.Where(x => x.Oy == enCokMotmOy).Select(x => x.Ad))
                     : "";
+                var benimOyBekliyor = aktifUyelik != null
+                    && gelenler.Any(k => k.GrupUyesiId == aktifUyelik.Id)
+                    && gelenler.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id)
+                    && (!macPuanlari.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)
+                        || !macPuanlari.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0));
 
                 <div class="kx-card kx-finished-card @(acikMi ? "open" : "")">
                     <button type="button" class="kx-finished-header" @onclick="() => BitenMacAcKapat(mac.Id)">
                         <div class="kx-finished-left">
-                            <div class="kx-finished-title">🏟️ @mac.SahaAdi</div>
+                            <div class="kx-finished-title">
+                                🏟️ @mac.SahaAdi
+                                @if (benimOyBekliyor)
+                                {
+                                    <span class="kx-vote-pill-badge">🔔 Oy Ver</span>
+                                }
+                            </div>
                             <div class="kx-finished-sub">
-                                @mac.Tarih.ToString("dd MMM ddd") • @SaatAraligi(mac.Tarih)
+                                @mac.Tarih.ToString("dd MMM ddd", TrCulture) • @SaatAraligi(mac.Tarih)
                                 @if (!string.IsNullOrEmpty(motmOzetAd))
                                 {
                                     <span class="kx-finished-motm"> • 👑 @motmOzetAd</span>
@@ -505,6 +601,10 @@
                                             @(puanlananMacId == mac.Id ? "✕ Puanı Kapat" : (benPuanVerdimMi ? "⭐ Puanları Düzenle" : "⭐ Oyuncuları Puanla"))
                                         </button>
                                     </div>
+
+                                    <button type="button" class="kx-wa-share-btn" style="width:100%; margin-bottom:10px;" @onclick="() => WhatsAppMacOylamaDuyurKopyala(mac)">
+                                        📢 Oylamayı WhatsApp'ta Duyur
+                                    </button>
 
                                     @if (motmPanelMacId == mac.Id)
                                     {
@@ -965,7 +1065,12 @@
                         </div>
                         <input type="text" class="kx-input" style="margin-bottom:8px;" placeholder="Saha Adı (Örn: FC Halı Saha)" @bind="anketSecenekTaslaklari[index].Saha" />
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                            <input type="date" class="kx-input" style="margin-bottom:0;" @bind="anketSecenekTaslaklari[index].Tarih" />
+                            <select class="kx-input" style="margin-bottom:0;" @bind="anketSecenekTaslaklari[index].TarihStr">
+                                @foreach (var gun in TarihSecenekleri(TarihKeyCoz(anketSecenekTaslaklari[index].TarihStr, DateTime.Today.AddDays(2))))
+                                {
+                                    <option value="@TarihKey(gun)">@TurkceTarihEtiketi(gun)</option>
+                                }
+                            </select>
                             <select class="kx-input" style="margin-bottom:0;" @bind="anketSecenekTaslaklari[index].BaslangicSaat">
                                 @foreach (var saat in SaatSecenekleri)
                                 {
@@ -1038,30 +1143,60 @@
                 {
                     var benOyVerdimMi = sec.Oylar.Any(o => o.GrupUyesiId == aktifUyelik?.Id);
                     var secenekSahaAdi = sahaHaritasi.TryGetValue(sec.Id, out var ozelSaha) ? ozelSaha : anaBaslik;
+                    var oyVerenler = sec.Oylar
+                        .Select(o => o.GrupUyesi ?? grupUyeleri.FirstOrDefault(u => u.Id == o.GrupUyesiId))
+                        .Where(u => u != null)
+                        .OrderBy(u => u!.GorunenAd)
+                        .ToList();
 
-                    <div style="background:rgba(3,14,8,0.85); border:1px solid @(benOyVerdimMi ? "#10e856" : "rgba(255,255,255,0.12)"); border-radius:14px; padding:12px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                        <div>
-                            <div style="font-size:14.5px; font-weight:700; color:#4ade80;">🏟️ @secenekSahaAdi</div>
-                            <div style="font-size:13.5px; font-weight:600; color:#fff; margin-top:2px;">@sec.OnerilenTarih.ToString("dd MMMM dddd") • @SaatAraligi(sec.OnerilenTarih)</div>
-                            <div style="font-size:12px; color:#94a3b8; margin-top:3px;">👥 @sec.Oylar.Count kişi uygun</div>
-                        </div>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            @if (!anket.Kapandi)
-                            {
-                                <button type="button" @onclick="() => AnketOyuVer(sec.Id)"
-                                        style="padding:7px 12px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer; border:1px solid #10e856; background:@(benOyVerdimMi ? "#10e856" : "transparent"); color:@(benOyVerdimMi ? "#020a05" : "#4ade80");">
-                                    @(benOyVerdimMi ? "✓ Uygunum" : "Oy Ver")
-                                </button>
-                                @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
+                    <div style="background:rgba(3,14,8,0.85); border:1px solid @(benOyVerdimMi ? "#10e856" : "rgba(255,255,255,0.12)"); border-radius:14px; padding:12px; margin-bottom:10px;">
+                        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
+                            <div style="min-width:0;">
+                                <div style="font-size:14.5px; font-weight:700; color:#4ade80;">🏟️ @secenekSahaAdi</div>
+                                <div style="font-size:13.5px; font-weight:600; color:#fff; margin-top:2px;">@sec.OnerilenTarih.ToString("dd MMMM dddd", TrCulture) • @SaatAraligi(sec.OnerilenTarih)</div>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
+                                @if (!anket.Kapandi)
                                 {
-                                    <button type="button" @onclick="() => AnkettenMacOlustur(anket, sec, secenekSahaAdi)"
-                                            style="padding:6px 10px; border-radius:10px; font-size:11.5px; font-weight:700; cursor:pointer; border:1px solid #38bdf8; background:rgba(56,189,248,0.15); color:#38bdf8;">
-                                        Maç Yap
+                                    <button type="button" @onclick="() => AnketOyuVer(sec.Id)"
+                                            style="padding:7px 12px; border-radius:10px; font-size:12.5px; font-weight:700; cursor:pointer; border:1px solid #10e856; background:@(benOyVerdimMi ? "#10e856" : "transparent"); color:@(benOyVerdimMi ? "#020a05" : "#4ade80"); white-space:nowrap;">
+                                        @(benOyVerdimMi ? "✓ Uygunum" : "Oy Ver")
                                     </button>
+                                    @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
+                                    {
+                                        <button type="button" @onclick="() => AnkettenMacOlustur(anket, sec, secenekSahaAdi)"
+                                                style="padding:6px 10px; border-radius:10px; font-size:11.5px; font-weight:700; cursor:pointer; border:1px solid #38bdf8; background:rgba(56,189,248,0.15); color:#38bdf8; white-space:nowrap;">
+                                            Maç Yap
+                                        </button>
+                                    }
                                 }
+                            </div>
+                        </div>
+
+                        <div class="kx-poll-voters">
+                            @if (oyVerenler.Any())
+                            {
+                                <div class="kx-poll-voters-label">✓ Uygun (@oyVerenler.Count):</div>
+                                <div class="kx-poll-voter-chips">
+                                    @foreach (var u in oyVerenler)
+                                    {
+                                        <a href="oyuncu/@u!.Id" class="kx-poll-voter-chip @(u.Id == aktifUyelik?.Id ? "me" : "")">@u.GorunenAd</a>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="kx-poll-voters-empty">Henüz oy veren yok</div>
                             }
                         </div>
                     </div>
+                }
+
+                @if (!anket.Kapandi && aktifUyelik != null)
+                {
+                    <button type="button" class="kx-wa-share-btn" style="width:100%; margin-top:4px;" @onclick="() => WhatsAppAnketDuyurKopyala(anket)">
+                        📢 Anketi WhatsApp'ta Duyur
+                    </button>
                 }
 
                 @if (!anket.Kapandi && oyVermeyenler.Any())
@@ -1088,15 +1223,40 @@
 </div>
 
 @code {
+    private static readonly CultureInfo TrCulture = new("tr-TR");
     private static readonly int[] SaatSecenekleri = { 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0 };
 
     private static string SaatAraligi(int baslangicSaat) => $"{baslangicSaat:00}:00 - {(baslangicSaat + 1) % 24:00}:00";
     private static string SaatAraligi(DateTime tarih) => $"{tarih:HH:mm} - {tarih.AddHours(1):HH:mm}";
 
+    private static string TarihKey(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static DateTime TarihKeyCoz(string? key, DateTime varsayilan) =>
+        DateTime.TryParseExact(key, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)
+            ? dt.Date
+            : varsayilan.Date;
+
+    private static List<DateTime> TarihSecenekleri(DateTime? mevcutSecili = null)
+    {
+        var bugun = DateTime.Today;
+        var liste = Enumerable.Range(0, 60).Select(i => bugun.AddDays(i)).ToList();
+        if (mevcutSecili.HasValue && !liste.Contains(mevcutSecili.Value.Date))
+            liste.Insert(0, mevcutSecili.Value.Date);
+        return liste;
+    }
+
+    private static string TurkceTarihEtiketi(DateTime tarih)
+    {
+        var gun = tarih.ToString("dd MMMM dddd", TrCulture);
+        if (tarih.Date == DateTime.Today) return $"Bugün • {gun}";
+        if (tarih.Date == DateTime.Today.AddDays(1)) return $"Yarın • {gun}";
+        return gun;
+    }
+
     private class AnketSecenekTaslak
     {
         public string Saha { get; set; } = "";
-        public DateTime Tarih { get; set; } = DateTime.Now.AddDays(1).Date;
+        public string TarihStr { get; set; } = TarihKey(DateTime.Today.AddDays(1));
         public int BaslangicSaat { get; set; } = 19;
     }
 
@@ -1109,7 +1269,7 @@
 
     private bool yeniMacAcik = false;
     private string sahaAdi = "";
-    private DateTime macTarihi = DateTime.Now.AddDays(1).Date;
+    private string macTarihiStr = TarihKey(DateTime.Today.AddDays(1));
     private int macBaslangicSaat = 21;
     private int macKontenjan = 14;
     private string misafirAdiGirisi = "";
@@ -1125,8 +1285,8 @@
     private string anketBaslik = "";
     private List<AnketSecenekTaslak> anketSecenekTaslaklari = new()
     {
-        new AnketSecenekTaslak { Saha = "", Tarih = DateTime.Now.AddDays(2).Date, BaslangicSaat = 19 },
-        new AnketSecenekTaslak { Saha = "", Tarih = DateTime.Now.AddDays(2).Date, BaslangicSaat = 20 }
+        new AnketSecenekTaslak { Saha = "", TarihStr = TarihKey(DateTime.Today.AddDays(2)), BaslangicSaat = 19 },
+        new AnketSecenekTaslak { Saha = "", TarihStr = TarihKey(DateTime.Today.AddDays(2)), BaslangicSaat = 20 }
     };
 
     private Dictionary<int, int> skorATaslak = new();
@@ -1165,7 +1325,7 @@
     private int? anketSilOnayId = null;
     private int? macDuzenleId = null;
     private string duzenleSahaAdi = "";
-    private DateTime duzenleTarih = DateTime.Today;
+    private string duzenleTarihStr = TarihKey(DateTime.Today);
     private int duzenleBaslangicSaat = 19;
     private int duzenleKontenjan = 14;
     private int? golAnimMacId = null;
@@ -1210,7 +1370,9 @@
 
     [SupplyParameterFromQuery(Name = "oyla")] public int? OylaMacId { get; set; }
     [SupplyParameterFromQuery(Name = "panel")] public string? OylaPanel { get; set; }
+    [SupplyParameterFromQuery(Name = "sekme")] public string? SekmeParam { get; set; }
     private bool deepLinkUygulandi = false;
+    private bool otomatikOylamaAcildi = false;
 
     private void SekmeMaclar() => aktifSekme = "maclar";
     private void SekmeAnket() => aktifSekme = "anket";
@@ -1237,7 +1399,12 @@
         {
             await VerileriYukle();
 
-            if (!deepLinkUygulandi && OylaMacId.HasValue)
+            if (!deepLinkUygulandi && string.Equals(SekmeParam, "anket", StringComparison.OrdinalIgnoreCase))
+            {
+                deepLinkUygulandi = true;
+                aktifSekme = "anket";
+            }
+            else if (!deepLinkUygulandi && OylaMacId.HasValue)
             {
                 deepLinkUygulandi = true;
                 var hedefMac = maclar.FirstOrDefault(m => m.Id == OylaMacId.Value && m.Durum == "Oynandi");
@@ -1264,6 +1431,21 @@
                     }
                 }
             }
+            else if (!otomatikOylamaAcildi && aktifUyelik != null)
+            {
+                otomatikOylamaAcildi = true;
+                var ilkOyBekleyen = maclar
+                    .Where(m => m.Durum == "Oynandi"
+                        && m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
+                        && m.Katilimlar.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id && k.Cevap == "Geliyor")
+                        && (!macBazliPuanlar.TryGetValue(m.Id, out var mp)
+                            || !mp.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)
+                            || !mp.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0)))
+                    .OrderByDescending(m => m.Tarih)
+                    .FirstOrDefault();
+                if (ilkOyBekleyen != null)
+                    acikBitenMacIdler.Add(ilkOyBekleyen.Id);
+            }
         }
     }
 
@@ -1287,6 +1469,7 @@
             .Where(a => a.GrupId == aktifGrup.Id)
             .Include(a => a.Secenekler)
                 .ThenInclude(s => s.Oylar)
+                    .ThenInclude(o => o.GrupUyesi)
             .OrderByDescending(a => a.Id)
             .ToListAsync();
 
@@ -1317,6 +1500,29 @@
                 skorATaslak[mac.Id] = mac.SkorA ?? 0;
                 skorBTaslak[mac.Id] = mac.SkorB ?? 0;
             }
+        }
+    }
+
+    private void MotmVeAc(int macId)
+    {
+        aktifSekme = "maclar";
+        acikBitenMacIdler.Add(macId);
+        motmPanelMacId = macId;
+        puanlananMacId = null;
+    }
+
+    private async Task PuanVeAc(Mac mac)
+    {
+        if (aktifUyelik == null) return;
+        aktifSekme = "maclar";
+        acikBitenMacIdler.Add(mac.Id);
+        var puanlanabilir = mac.Katilimlar
+            .Where(k => k.Cevap == "Geliyor" && k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id)
+            .ToList();
+        if (puanlanabilir.Any())
+        {
+            puanlananMacId = null;
+            await PuanlamaPaneliAc(mac.Id, puanlanabilir);
         }
     }
 
@@ -1380,6 +1586,7 @@
 
         await Db.SaveChangesAsync();
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private async Task PuanlamaPaneliAc(int macId, List<MacKatilim> puanlanabilir)
@@ -1498,6 +1705,7 @@
             ? $"⭐ {kaydedilenSayi} oyuncunun puanı kaydedildi!"
             : "Önceki oyuncu puanları temizlendi.";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private string MevkiKisalt(string? mevki) => mevki switch
@@ -1516,7 +1724,7 @@
         anketSecenekTaslaklari.Add(new AnketSecenekTaslak
         {
             Saha = "",
-            Tarih = son?.Tarih ?? DateTime.Now.AddDays(2).Date,
+            TarihStr = son?.TarihStr ?? TarihKey(DateTime.Today.AddDays(2)),
             BaslangicSaat = sonrakiSaat
         });
     }
@@ -1525,11 +1733,12 @@
     {
         if (aktifGrup == null || string.IsNullOrWhiteSpace(sahaAdi)) return;
 
+        var secilenTarih = TarihKeyCoz(macTarihiStr, DateTime.Today.AddDays(1));
         Db.Maclar.Add(new Mac
         {
             GrupId = aktifGrup.Id,
             SahaAdi = sahaAdi.Trim(),
-            Tarih = DateTime.SpecifyKind(macTarihi.Date.AddHours(macBaslangicSaat), DateTimeKind.Utc),
+            Tarih = DateTime.SpecifyKind(secilenTarih.Date.AddHours(macBaslangicSaat), DateTimeKind.Utc),
             Durum = "Planlandi",
             Kontenjan = macKontenjan
         });
@@ -1539,6 +1748,7 @@
         yeniMacAcik = false;
         bilgiMesaji = "Yeni maç oluşturuldu!";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private Task GeliyorumSec(int macId) => KatilimBildir(macId, "Geliyor");
@@ -1638,6 +1848,7 @@
         }
 
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private async Task MisafirEkle(int macId)
@@ -1831,6 +2042,7 @@
         skorDuzenleMacIdler.Remove(macId);
         bilgiMesaji = "Maç kalıcı olarak silindi.";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private void MacDuzenleAcKapat(Mac mac)
@@ -1842,7 +2054,7 @@
         }
         macDuzenleId = mac.Id;
         duzenleSahaAdi = mac.SahaAdi;
-        duzenleTarih = mac.Tarih.Date;
+        duzenleTarihStr = TarihKey(mac.Tarih.Date);
         duzenleBaslangicSaat = mac.Tarih.Hour;
         duzenleKontenjan = mac.Kontenjan > 0 ? mac.Kontenjan : 14;
     }
@@ -1855,8 +2067,9 @@
         var mac = await Db.Maclar.FindAsync(macId);
         if (mac == null) return;
 
+        var secilenTarih = TarihKeyCoz(duzenleTarihStr, mac.Tarih.Date);
         mac.SahaAdi = duzenleSahaAdi.Trim();
-        mac.Tarih = DateTime.SpecifyKind(duzenleTarih.Date.AddHours(duzenleBaslangicSaat), DateTimeKind.Utc);
+        mac.Tarih = DateTime.SpecifyKind(secilenTarih.Date.AddHours(duzenleBaslangicSaat), DateTimeKind.Utc);
         mac.Kontenjan = duzenleKontenjan;
 
         await Db.SaveChangesAsync();
@@ -1878,6 +2091,7 @@
         skorDuzenleMacIdler.Remove(macId);
         bilgiMesaji = "Maç tekrar yaklaşan maçlara alındı.";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private async Task PuanlarimiTemizle(int macId)
@@ -1901,6 +2115,7 @@
         puanKartIndex = 0;
         bilgiMesaji = "Bu maç için verdiğin puanlar silindi.";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private async Task AnketSil(int anketId)
@@ -1925,6 +2140,7 @@
         anketSilOnayId = null;
         bilgiMesaji = "Anket silindi.";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private async Task WhatsAppKadroKopyala(Mac mac, List<MacKatilim> takimA, List<MacKatilim> takimB)
@@ -1934,7 +2150,7 @@
 
         var metin = $"⚽ *KadroX Maç Kadrosu*\n" +
                     $"🏟️ {mac.SahaAdi}\n" +
-                    $"🗓️ {mac.Tarih:dd MMMM dddd} • {SaatAraligi(mac.Tarih)}\n\n" +
+                    $"🗓️ {mac.Tarih.ToString("dd MMMM dddd", TrCulture)} • {SaatAraligi(mac.Tarih)}\n\n" +
                     $"⚫ *SİYAH TAKIM*\n{aListesi}\n\n" +
                     $"🔵 *MAVİ TAKIM*\n{bListesi}";
 
@@ -1942,13 +2158,62 @@
         bilgiMesaji = "Kadro panoya kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
     }
 
+    private async Task WhatsAppMacDuyurKopyala(Mac mac)
+    {
+        var kontenjan = mac.Kontenjan > 0 ? mac.Kontenjan : 14;
+        var gelenSayi = mac.Katilimlar.Count(k => k.Cevap == "Geliyor");
+        var link = $"{Nav.BaseUri.TrimEnd('/')}/maclar";
+        var metin = $"⚽ *KadroX Yeni Maç Planlandı!*\n" +
+                    $"🏟️ {mac.SahaAdi}\n" +
+                    $"🗓️ {mac.Tarih.ToString("dd MMMM dddd", TrCulture)} • {SaatAraligi(mac.Tarih)}\n" +
+                    $"👥 Kadro: {Math.Min(gelenSayi, kontenjan)}/{kontenjan}\n\n" +
+                    $"Katılım durumunu hemen işaretle:\n{link}";
+
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", metin);
+        bilgiMesaji = "Maç duyurusu kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
+    }
+
+    private async Task WhatsAppMacOylamaDuyurKopyala(Mac mac)
+    {
+        var link = $"{Nav.BaseUri.TrimEnd('/')}/maclar?oyla={mac.Id}&panel=motm";
+        var metin = $"🔔 *KadroX Maç Sonu Oylaması!*\n" +
+                    $"🏟️ {mac.SahaAdi} ({mac.SkorA ?? 0} - {mac.SkorB ?? 0})\n" +
+                    $"🗓️ {mac.Tarih.ToString("dd MMMM dddd", TrCulture)}\n\n" +
+                    $"Maçın Oyuncusunu seçip arkadaşlarını puanla:\n{link}";
+
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", metin);
+        bilgiMesaji = "Oylama duyurusu kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
+    }
+
+    private async Task WhatsAppAnketDuyurKopyala(ZamanAnketi anket)
+    {
+        var anaBaslik = anket.SahaAdi.Contains("||") ? anket.SahaAdi.Split("||")[0] : anket.SahaAdi;
+        var sahaHaritasi = SahaHaritasiniCoz(anket.SahaAdi);
+        var satirlar = anket.Secenekler
+            .OrderBy(s => s.OnerilenTarih)
+            .Select(s =>
+            {
+                var saha = sahaHaritasi.TryGetValue(s.Id, out var ozel) ? ozel : anaBaslik;
+                return $"• {saha} — {s.OnerilenTarih.ToString("dd MMMM dddd", TrCulture)} • {SaatAraligi(s.OnerilenTarih)}";
+            });
+        var link = $"{Nav.BaseUri.TrimEnd('/')}/maclar?sekme=anket";
+        var metin = $"📊 *KadroX Saha & Saat Anketi*\n" +
+                    $"*{anaBaslik}*\n\n" +
+                    $"{string.Join("\n", satirlar)}\n\n" +
+                    $"Uygun olduğun tüm seçeneklere oy ver:\n{link}";
+
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", metin);
+        bilgiMesaji = "Anket duyurusu kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
+    }
+
     private async Task WhatsAppOyHatirlatmaKopyala(string baslik, List<GrupUyesi> oyVermeyenler)
     {
         var isimler = string.Join(", ", oyVermeyenler.Select(u => u.GorunenAd));
+        var link = $"{Nav.BaseUri.TrimEnd('/')}/maclar?sekme=anket";
         var metin = $"⚠️ *KadroX Anket Hatırlatması*\n" +
                     $"📊 {baslik}\n\n" +
                     $"Henüz oy vermeyenler: {isimler}\n" +
-                    $"Kadro dolmadan uygulamaya girip oyunuzu kullanın! ⚽";
+                    $"Kadro dolmadan uygulamaya girip oyunuzu kullanın! ⚽\n{link}";
 
         await JS.InvokeVoidAsync("navigator.clipboard.writeText", metin);
         bilgiMesaji = "Hatırlatma mesajı kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
@@ -2010,6 +2275,7 @@
         skorDuzenleMacIdler.Remove(macId);
         bilgiMesaji = "Maç skoru kaydedildi! Artık oyuncular birbirine puan verebilir.";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private async Task AnketOlustur()
@@ -2034,9 +2300,10 @@
 
         foreach (var item in gecerliSecenekler)
         {
+            var secilenTarih = TarihKeyCoz(item.TarihStr, DateTime.Today.AddDays(2));
             anket.Secenekler.Add(new AnketSecenegi
             {
-                OnerilenTarih = DateTime.SpecifyKind(item.Tarih.Date.AddHours(item.BaslangicSaat), DateTimeKind.Utc)
+                OnerilenTarih = DateTime.SpecifyKind(secilenTarih.Date.AddHours(item.BaslangicSaat), DateTimeKind.Utc)
             });
         }
 
@@ -2056,6 +2323,7 @@
         yeniAnketAcik = false;
         bilgiMesaji = "Çoklu saha ve saat anketi başlatıldı!";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private Dictionary<int, string> SahaHaritasiniCoz(string hamMetin)
@@ -2087,6 +2355,7 @@
 
         await Db.SaveChangesAsync();
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 
     private async Task AnkettenMacOlustur(ZamanAnketi anket, AnketSecenegi secilen, string secilenSaha)
@@ -2107,5 +2376,6 @@
         aktifSekme = "maclar";
         bilgiMesaji = $"{secilenSaha} maçı oluşturuldu!";
         await VerileriYukle();
+        Oturum.BildirimleriYenile();
     }
 }

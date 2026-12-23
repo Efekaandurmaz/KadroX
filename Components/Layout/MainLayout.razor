@@ -229,8 +229,11 @@
                 }
             }
 
-            bekleyenBildirimSayisi = toplam;
-            await InvokeAsync(StateHasChanged);
+            if (bekleyenBildirimSayisi != toplam)
+            {
+                bekleyenBildirimSayisi = toplam;
+                await InvokeAsync(StateHasChanged);
+            }
         }
         catch
         {

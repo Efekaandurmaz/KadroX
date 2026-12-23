@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using KadroX.Components;
 using KadroX.Data;
 using KadroX.Models;
@@ -6,6 +7,7 @@ using KadroX.Services;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +19,15 @@ CultureInfo.DefaultThreadCurrentUICulture = trCulture;
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
 
 var connectionString = Environment.GetEnvironmentVariable("DATABASE_URL")
     ?? builder.Configuration.GetConnectionString("DefaultConnection")
@@ -77,6 +88,8 @@ using (var scope = app.Services.CreateScope())
                     ALTER TABLE [MacKatilimlari] ADD [SahaY] float NULL;
                 IF COL_LENGTH(N'MacKatilimlari', N'KatilimZamani') IS NULL
                     ALTER TABLE [MacKatilimlari] ADD [KatilimZamani] datetime2 NULL;
+                IF COL_LENGTH(N'MacKatilimlari', N'MisafirMevki') IS NULL
+                    ALTER TABLE [MacKatilimlari] ADD [MisafirMevki] nvarchar(50) NULL;
             END
             IF OBJECT_ID(N'[ZamanAnketleri]', N'U') IS NOT NULL AND COL_LENGTH(N'ZamanAnketleri', N'OlusturanUyeId') IS NULL
                 ALTER TABLE [ZamanAnketleri] ADD [OlusturanUyeId] int NULL;");
@@ -107,6 +120,8 @@ if (!app.Environment.IsDevelopment())
 var contentTypeProvider = new FileExtensionContentTypeProvider();
 contentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
 
+app.UseResponseCompression();
+
 app.UseStaticFiles(new StaticFileOptions
 {
     ContentTypeProvider = contentTypeProvider,
@@ -119,6 +134,14 @@ app.UseStaticFiles(new StaticFileOptions
         else if (ctx.File.Name.Equals("service-worker.js", StringComparison.OrdinalIgnoreCase))
         {
             ctx.Context.Response.Headers.CacheControl = "no-cache";
+        }
+        else
+        {
+            var ext = Path.GetExtension(ctx.File.Name).ToLowerInvariant();
+            if (ext is ".css" or ".js" or ".png" or ".svg" or ".webp" or ".woff2")
+            {
+                ctx.Context.Response.Headers.CacheControl = "public, max-age=604800";
+            }
         }
     }
 });

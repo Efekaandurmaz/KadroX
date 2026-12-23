@@ -26,6 +26,7 @@ body {
     padding: 0;
     min-height: 100%;
     overflow-x: clip;
+    scrollbar-gutter: stable;
     background-color: var(--kx-bg);
     background-image:
         radial-gradient(circle at 20% 0%, rgba(16, 232, 86, 0.14), transparent 42%),
@@ -36,6 +37,7 @@ body {
     line-height: 1.4;
     overscroll-behavior-y: none;
     -webkit-overflow-scrolling: touch;
+    -webkit-font-smoothing: antialiased;
 }
 
 button,
@@ -59,37 +61,6 @@ select {
     max-width: 480px;
     flex: 1;
     overflow-x: clip;
-    will-change: transform;
-}
-
-.kx-glide-from-right {
-    animation: kxGlideFromRight 0.21s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.kx-glide-from-left {
-    animation: kxGlideFromLeft 0.21s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes kxGlideFromRight {
-    from {
-        opacity: 0.72;
-        transform: translate3d(18px, 0, 0);
-    }
-    to {
-        opacity: 1;
-        transform: translate3d(0, 0, 0);
-    }
-}
-
-@keyframes kxGlideFromLeft {
-    from {
-        opacity: 0.72;
-        transform: translate3d(-18px, 0, 0);
-    }
-    to {
-        opacity: 1;
-        transform: translate3d(0, 0, 0);
-    }
 }
 
 .kx-dashboard {
@@ -126,6 +97,7 @@ select {
     border-radius: var(--kx-radius);
     padding: 16px;
     margin-bottom: 14px;
+    contain: style;
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
@@ -2781,6 +2753,7 @@ select.kx-input option {
     pointer-events: none;
     z-index: 150;
     overflow: hidden;
+    contain: strict;
 }
 
 .kx-flake {
@@ -2855,7 +2828,6 @@ select.kx-input option {
     right: 12px;
     height: 11px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 16' preserveAspectRatio='none'%3E%3Cpath d='M0,9 C22,2 48,1 74,7 C100,12 126,1 160,5 C192,9 218,0 250,6 C282,11 312,1 336,6 C348,8 356,8 360,9 L360,12 C332,14 300,11 268,13 C232,15 196,11 160,13 C124,15 92,10 58,13 C32,15 12,13 0,11 Z' fill='%23f1f5f9' fill-opacity='0.82'/%3E%3Cpath d='M0,8 C22,2 48,1 74,7 C100,12 126,1 160,5 C192,9 218,0 250,6 C282,11 312,1 336,6 C348,8 356,8 360,9 L360,10 C330,10 296,6 266,9 C232,12 198,6 162,9 C126,12 90,6 56,9 C32,11 12,10 0,9 Z' fill='%23ffffff' fill-opacity='0.92'/%3E%3C/svg%3E");
-    filter: drop-shadow(0 1px 3px rgba(224, 242, 254, 0.32));
 }
 
 .kx-finished-card::before {
@@ -3097,6 +3069,15 @@ select.kx-input option {
         padding: 13px;
     }
 
+    .kx-fifa-card {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .kx-flake:nth-child(n+15) {
+        display: none;
+    }
+
     .kx-squad-panel {
         padding: 10px !important;
     }
@@ -3311,4 +3292,272 @@ select.kx-input option {
     font-size: 11.5px;
     color: #64748b;
     font-style: italic;
+}
+
+/* ===== Startup Splash Screen (Prevents Login Screen Flash) ===== */
+.kx-splash-card {
+    min-height: 70vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 36px 20px;
+    animation: kxPageFade 0.22s ease-out;
+}
+
+.kx-splash-logo-wrap {
+    width: 104px;
+    height: 104px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    filter: drop-shadow(0 0 22px rgba(16, 232, 86, 0.45));
+}
+
+.kx-splash-logo {
+    width: 96px;
+    height: auto;
+    animation: kxSplashFloat 2.2s ease-in-out infinite;
+}
+
+@keyframes kxSplashFloat {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+        transform: translate3d(0, -6px, 0) scale(1.04);
+    }
+}
+
+.kx-splash-title {
+    font-size: 28px;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: -0.5px;
+    margin-bottom: 18px;
+}
+
+.kx-splash-bar {
+    width: 168px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+    position: relative;
+}
+
+.kx-splash-bar-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 45%;
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #10e856, #38bdf8);
+    animation: kxSplashSlide 1.15s ease-in-out infinite;
+}
+
+@keyframes kxSplashSlide {
+    0% {
+        transform: translate3d(-110%, 0, 0);
+    }
+    100% {
+        transform: translate3d(240%, 0, 0);
+    }
+}
+
+.kx-splash-sub {
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+/* ===== Shimmer Skeletons (Zero-Flicker Loading) ===== */
+.kx-skeleton-card {
+    background: rgba(6, 26, 14, 0.72);
+    border: 1px solid rgba(16, 232, 86, 0.14);
+    border-radius: var(--kx-radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.kx-skeleton-line {
+    height: 13px;
+    border-radius: 99px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(16, 232, 86, 0.14) 50%, rgba(255, 255, 255, 0.05) 75%);
+    background-size: 200% 100%;
+    animation: kxSkeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.kx-skeleton-line.h-lg {
+    height: 18px;
+}
+
+.kx-skeleton-line.w-45 { width: 45%; }
+.kx-skeleton-line.w-55 { width: 55%; }
+.kx-skeleton-line.w-60 { width: 60%; }
+.kx-skeleton-line.w-75 { width: 75%; }
+.kx-skeleton-line.w-85 { width: 85%; }
+.kx-skeleton-line.w-100 { width: 100%; }
+
+@keyframes kxSkeletonShimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* ===== Smooth GPU Page Fade, Panel Reveal & Micro-Interactions ===== */
+.kx-page-fade {
+    animation: kxPageFade 0.18s ease-out;
+}
+
+@keyframes kxPageFade {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.kx-panel-reveal {
+    animation: kxPanelReveal 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes kxPanelReveal {
+    from {
+        opacity: 0;
+        transform: translate3d(0, -6px, 0) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+.kx-voter-pop {
+    animation: kxChipPop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes kxChipPop {
+    from {
+        opacity: 0;
+        transform: scale(0.84);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.kx-vs-text {
+    animation: kxVsGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes kxVsGlow {
+    0%, 100% {
+        text-shadow: 0 0 8px rgba(16, 232, 86, 0.35);
+    }
+    50% {
+        text-shadow: 0 0 18px rgba(16, 232, 86, 0.85);
+    }
+}
+
+.kx-btn-neon-primary:active,
+.kx-btn-neon-outline:active,
+.kx-team-pill:active {
+    transform: scale(0.975);
+}
+
+.kx-nav-item.active .kx-nav-icon {
+    animation: kxNavIconPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes kxNavIconPop {
+    0% {
+        transform: scale(0.88);
+    }
+    60% {
+        transform: scale(1.16);
+    }
+    100% {
+        transform: scale(1.06);
+    }
+}
+
+/* ===== Absent Players Box & Guest Position / Promotion UI ===== */
+.kx-absent-box {
+    margin-top: 10px;
+    padding: 10px 11px;
+    border-radius: 12px;
+    background: rgba(58, 16, 16, 0.38);
+    border: 1px dashed rgba(239, 68, 68, 0.45);
+}
+
+.kx-absent-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.38);
+    color: #fecaca;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.kx-guest-add-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    min-width: 0;
+}
+
+.kx-guest-pos-select {
+    width: 74px;
+    flex-shrink: 0;
+    margin-bottom: 0 !important;
+    padding: 8px 4px !important;
+    font-size: 12px !important;
+    text-align: center;
+}
+
+.kx-roster-btn.promote {
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #7dd3fc;
+}
+
+.kx-guest-promote-box {
+    margin-top: 10px;
+    padding: 11px;
+    border-radius: 12px;
+    background: rgba(6, 28, 42, 0.85);
+    border: 1px solid rgba(56, 189, 248, 0.48);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kx-splash-logo,
+    .kx-splash-bar-fill,
+    .kx-skeleton-line,
+    .kx-page-fade,
+    .kx-panel-reveal,
+    .kx-voter-pop,
+    .kx-vs-text,
+    .kx-nav-badge,
+    .kx-tab-badge,
+    .kx-nav-item.active .kx-nav-icon {
+        animation: none !important;
+    }
 }

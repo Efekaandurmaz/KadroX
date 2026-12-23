@@ -20,15 +20,30 @@
         <h2 style="margin:0; font-size:22px; font-weight:800; color:#fff;">Sıralamalar</h2>
     </div>
 
-    @if (aktifGrup == null)
+    @if (yukleniyor)
     {
-        <div class="kx-card">
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-45 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-75"></div>
+        </div>
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-60 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-85"></div>
+        </div>
+    }
+    else if (aktifGrup == null)
+    {
+        <div class="kx-card kx-page-fade">
             <p style="color:#94a3b8; margin:0 0 12px;">Sıralamayı görmek için önce bir takıma katılmalısın.</p>
             <a href="" class="kx-btn-neon-primary">Ana Sayfaya Dön</a>
         </div>
     }
     else
     {
+        <div class="kx-page-fade">
         <div class="kx-card">
             <div class="kx-card-header">
                 <div class="kx-card-title">📊 Genel Sıralama</div>
@@ -147,6 +162,7 @@
                 }
             </div>
         </div>
+        </div>
     }
 </div>
 
@@ -173,6 +189,7 @@
     private bool tumGenelGoster = false;
     private bool tumGolGoster = false;
     private bool tumMotmGoster = false;
+    private bool yukleniyor = true;
 
     private List<OyuncuIstatistik> siraliOyuncular = new();
     private List<OyuncuIstatistik> golSiralamasi = new();
@@ -180,22 +197,26 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Oturum.GirisYapildiMi)
-            await Oturum.OturumuYukleAsync();
-
-        if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+        try
         {
-            Nav.NavigateTo("");
-            return;
-        }
+            if (!Oturum.OturumKontrolEdildi || !Oturum.GirisYapildiMi)
+                await Oturum.OturumuYukleAsync();
 
-        var uyelik = await Oturum.AktifUyeligiGetirAsync(Db);
+            if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+            {
+                Nav.NavigateTo("");
+                return;
+            }
 
-        aktifUyeId = uyelik?.Id;
-        aktifGrup = uyelik?.Grup;
-        if (aktifGrup == null) return;
+            var uyelik = await Oturum.AktifUyeligiGetirAsync(Db);
+
+            aktifUyeId = uyelik?.Id;
+            aktifGrup = uyelik?.Grup;
+            if (aktifGrup == null) return;
 
         var maclar = await Db.Maclar
+            .AsNoTracking()
+            .AsSplitQuery()
             .Where(m => m.GrupId == aktifGrup.Id)
             .Include(m => m.Katilimlar)
                 .ThenInclude(k => k.GrupUyesi)
@@ -203,6 +224,7 @@
 
         var macIdler = maclar.Select(m => m.Id).ToList();
         var puanKayitlari = await Db.OyuncuPuanlari
+            .AsNoTracking()
             .Include(p => p.HedefUye)
             .Where(p => macIdler.Contains(p.MacId))
             .ToListAsync();
@@ -270,6 +292,11 @@
 
         golSiralamasi = liste.Where(x => x.Gol > 0).OrderByDescending(x => x.Gol).ToList();
         motmSiralamasi = liste.Where(x => x.MotmSayisi > 0).OrderByDescending(x => x.MotmSayisi).ToList();
+        }
+        finally
+        {
+            yukleniyor = false;
+        }
     }
 
     private string BasHarfler(string ad)

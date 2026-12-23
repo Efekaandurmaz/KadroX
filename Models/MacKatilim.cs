@@ -11,6 +11,7 @@ public class MacKatilim
     public GrupUyesi? GrupUyesi { get; set; }
 
     public string? MisafirAdi { get; set; }
+    public string? MisafirMevki { get; set; }
     public string Cevap { get; set; } = "Geliyor";
     public string? Takim { get; set; }
     public int Gol { get; set; }

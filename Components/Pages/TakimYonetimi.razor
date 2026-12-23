@@ -19,15 +19,28 @@
 
     <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
-    @if (aktifGrup == null)
+    @if (yukleniyor)
     {
-        <div class="kx-card">
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-55 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+        </div>
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-45 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-85"></div>
+        </div>
+    }
+    else if (aktifGrup == null)
+    {
+        <div class="kx-card kx-page-fade">
             <p style="color:#94a3b8; margin:0 0 12px;">Önce ana sayfadan bir takım kurmalı veya davet koduyla katılmalısın.</p>
             <a href="" class="kx-btn-neon-primary">Ana Sayfaya Dön</a>
         </div>
     }
     else
     {
+        <div class="kx-page-fade">
         @if (tumUyelikler.Count > 1)
         {
             <div class="kx-team-switcher" data-no-swipe="true">
@@ -137,6 +150,88 @@
             }
         </div>
 
+        @if (misafirOzetleri.Any() && (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan"))
+        {
+            <div class="kx-card">
+                <div class="kx-card-header" style="margin-bottom:10px;">
+                    <div class="kx-card-title">👥 Misafir Oyuncular (+1)</div>
+                    <span style="font-size:11px; color:#94a3b8;">Goller korunarak takıma al</span>
+                </div>
+
+                @foreach (var m in misafirOzetleri)
+                {
+                    var mevkiKisa = string.IsNullOrWhiteSpace(m.Mevki) ? "" : MevkiKisalt(m.Mevki);
+                    var acikMisafir = acikMisafirAdi != null && string.Equals(acikMisafirAdi, m.TemizAd, StringComparison.OrdinalIgnoreCase);
+
+                    <div class="kx-member-row">
+                        <div class="kx-member-link">
+                            <div class="kx-avatar-chip" style="width:36px; height:36px; min-width:36px; font-size:12px; border-color:rgba(56,189,248,0.5); color:#7dd3fc;">
+                                @BasHarfler(m.TemizAd)
+                            </div>
+                            <div style="min-width:0; flex:1;">
+                                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                                    <span style="font-size:13.5px; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@m.TemizAd</span>
+                                    <span class="kx-role-badge oyuncu">+1</span>
+                                </div>
+                                <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">
+                                    @(!string.IsNullOrEmpty(mevkiKisa) ? $"{mevkiKisa} • " : "")@m.MacSayisi maç • ⚽ @m.ToplamGol gol
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+                            <button type="button" class="kx-mini-action-btn @(acikMisafir ? "active" : "")"
+                                    @onclick="() => MisafirPanelAcKapat(m.TemizAd)">
+                                @(acikMisafir ? "✕ Kapat" : "⬆️ Takıma Al")
+                            </button>
+                            <button type="button" class="kx-mini-danger-btn" title="Misafiri Sil"
+                                    @onclick="() => MisafirSilOnayDegistir(m.TemizAd)">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (silOnayMisafirAdi != null && string.Equals(silOnayMisafirAdi, m.TemizAd, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <div class="kx-confirm-bar kx-panel-reveal">
+                            <span><strong>@m.TemizAd</strong> misafirinin @m.MacSayisi maç kaydı silinsin mi?</span>
+                            <div style="display:flex; gap:6px; flex-shrink:0;">
+                                <button type="button" class="kx-mini-danger-btn" @onclick="() => MisafiriSil(m.TemizAd)">Evet, Sil</button>
+                                <button type="button" class="kx-subtle-link-btn" @onclick="() => silOnayMisafirAdi = null">Vazgeç</button>
+                            </div>
+                        </div>
+                    }
+
+                    @if (acikMisafir)
+                    {
+                        <div class="kx-guest-promote-box kx-panel-reveal">
+                            <div style="font-size:12px; color:#e2e8f0; margin-bottom:8px;">
+                                <strong>@m.TemizAd</strong> — @m.MacSayisi maç ve <strong>@m.ToplamGol gol</strong> korunarak aktarılır.
+                            </div>
+                            <button type="button" class="kx-btn-neon-primary" style="padding:9px; font-size:12.5px; margin-bottom:8px;"
+                                    @onclick="() => MisafiriDirektUyeYap(m)">
+                                ⭐ Direkt Takım Üyesi Yap (Golleri Koru)
+                            </button>
+                            <div style="text-align:center; color:#64748b; font-size:11px; margin-bottom:6px;">— veya kayıtlı üyeye bağla —</div>
+                            <div style="display:flex; gap:6px; align-items:center;">
+                                <select class="kx-input" style="flex:1; min-width:0; margin-bottom:0; padding:7px 8px; font-size:12.5px;" @bind="seciliHedefUyeId">
+                                    <option value="0">Üye seç...</option>
+                                    @foreach (var uo in uyeler)
+                                    {
+                                        <option value="@uo.Uye.Id">@uo.Uye.GorunenAd</option>
+                                    }
+                                </select>
+                                <button type="button" class="kx-btn-small" style="white-space:nowrap;"
+                                        disabled="@(seciliHedefUyeId <= 0)"
+                                        @onclick="() => MisafiriUyeyeBagla(m)">
+                                    🔗 Bağla
+                                </button>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        }
+
         <div class="kx-card">
             <div class="kx-card-title" style="margin-bottom:10px;">⚙️ Takım İşlemleri</div>
 
@@ -207,6 +302,7 @@
                 </div>
             }
         </div>
+        </div>
     }
 </div>
 
@@ -223,6 +319,7 @@
     private GrupUyesi? aktifUyelik;
     private List<GrupUyesi> tumUyelikler = new();
     private List<UyeOzet> uyeler = new();
+    private List<KadroX.Services.MisafirOzet> misafirOzetleri = new();
 
     private bool adDuzenleAcik = false;
     private string yeniGrupAdi = "";
@@ -233,20 +330,31 @@
     private bool takimSilOnayAcik = false;
     private bool kopyalandi = false;
     private int? silOnayUyeId = null;
+    private string? acikMisafirAdi = null;
+    private string? silOnayMisafirAdi = null;
+    private int seciliHedefUyeId = 0;
     private string bilgiMesaji = "";
+    private bool yukleniyor = true;
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Oturum.GirisYapildiMi)
-            await Oturum.OturumuYukleAsync();
-
-        if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+        try
         {
-            Nav.NavigateTo("");
-            return;
-        }
+            if (!Oturum.OturumKontrolEdildi || !Oturum.GirisYapildiMi)
+                await Oturum.OturumuYukleAsync();
 
-        await VerileriYukle();
+            if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+            {
+                Nav.NavigateTo("");
+                return;
+            }
+
+            await VerileriYukle();
+        }
+        finally
+        {
+            yukleniyor = false;
+        }
     }
 
     private async Task VerileriYukle()
@@ -254,6 +362,7 @@
         if (Oturum.AktifKullanici == null) return;
 
         tumUyelikler = await Db.GrupUyeleri
+            .AsNoTracking()
             .Include(u => u.Grup)
             .Where(u => u.KullaniciId == Oturum.AktifKullanici.Id)
             .OrderBy(u => u.Id)
@@ -265,26 +374,31 @@
         if (aktifGrup == null) return;
 
         var uyeListesi = await Db.GrupUyeleri
+            .AsNoTracking()
             .Where(u => u.GrupId == aktifGrup.Id)
             .ToListAsync();
 
         var oynananMacIdler = await Db.Maclar
+            .AsNoTracking()
             .Where(m => m.GrupId == aktifGrup.Id && m.Durum == "Oynandi")
             .Select(m => m.Id)
             .ToListAsync();
 
         var macSayilari = await Db.MacKatilimlari
+            .AsNoTracking()
             .Where(k => oynananMacIdler.Contains(k.MacId) && k.Cevap == "Geliyor" && k.GrupUyesiId != null)
             .GroupBy(k => k.GrupUyesiId!.Value)
             .Select(g => new { UyeId = g.Key, Sayi = g.Count() })
             .ToDictionaryAsync(x => x.UyeId, x => x.Sayi);
 
         var grupMacIdler = await Db.Maclar
+            .AsNoTracking()
             .Where(m => m.GrupId == aktifGrup.Id)
             .Select(m => m.Id)
             .ToListAsync();
 
         var reytingMap = await Db.OyuncuPuanlari
+            .AsNoTracking()
             .Where(p => grupMacIdler.Contains(p.MacId) && p.Puan > 0)
             .GroupBy(p => p.HedefUyeId)
             .Select(g => new { UyeId = g.Key, Ort = g.Average(x => x.Puan), Sayi = g.Count() })
@@ -314,6 +428,78 @@
             .ThenByDescending(x => x.OrtalamaReyting)
             .ThenBy(x => x.Uye.GorunenAd)
             .ToList();
+
+        misafirOzetleri = await GrupYonetim.MisafirOzetleriniGetirAsync(aktifGrup.Id);
+    }
+
+    private void MisafirPanelAcKapat(string temizAd)
+    {
+        if (string.Equals(acikMisafirAdi, temizAd, StringComparison.OrdinalIgnoreCase))
+        {
+            acikMisafirAdi = null;
+            seciliHedefUyeId = 0;
+        }
+        else
+        {
+            acikMisafirAdi = temizAd;
+            silOnayMisafirAdi = null;
+            seciliHedefUyeId = 0;
+        }
+    }
+
+    private void MisafirSilOnayDegistir(string temizAd)
+    {
+        if (string.Equals(silOnayMisafirAdi, temizAd, StringComparison.OrdinalIgnoreCase))
+        {
+            silOnayMisafirAdi = null;
+        }
+        else
+        {
+            silOnayMisafirAdi = temizAd;
+            acikMisafirAdi = null;
+        }
+    }
+
+    private async Task MisafiriSil(string temizAd)
+    {
+        if (aktifUyelik == null || aktifGrup == null) return;
+        var sonuc = await GrupYonetim.MisafirKayitlariniSilAsync(aktifUyelik.Id, aktifGrup.Id, temizAd);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili)
+        {
+            silOnayMisafirAdi = null;
+            acikMisafirAdi = null;
+            await VerileriYukle();
+            Oturum.BildirimleriYenile();
+        }
+    }
+
+    private async Task MisafiriDirektUyeYap(KadroX.Services.MisafirOzet misafir)
+    {
+        if (aktifUyelik == null || aktifGrup == null) return;
+        var sonuc = await GrupYonetim.MisafiriYeniUyeYapAsync(aktifUyelik.Id, aktifGrup.Id, misafir.TemizAd, misafir.Mevki);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili)
+        {
+            acikMisafirAdi = null;
+            seciliHedefUyeId = 0;
+            await VerileriYukle();
+            Oturum.BildirimleriYenile();
+        }
+    }
+
+    private async Task MisafiriUyeyeBagla(KadroX.Services.MisafirOzet misafir)
+    {
+        if (aktifUyelik == null || aktifGrup == null || seciliHedefUyeId <= 0) return;
+        var sonuc = await GrupYonetim.MisafiriUyeyeAktarAsync(aktifUyelik.Id, aktifGrup.Id, misafir.TemizAd, seciliHedefUyeId);
+        bilgiMesaji = sonuc.Mesaj;
+        if (sonuc.Basarili)
+        {
+            acikMisafirAdi = null;
+            seciliHedefUyeId = 0;
+            await VerileriYukle();
+            Oturum.BildirimleriYenile();
+        }
     }
 
     private void GrupAdDuzenleAcKapat()

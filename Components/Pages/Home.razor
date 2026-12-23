@@ -23,9 +23,20 @@
 
     <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
-    @if (!Oturum.GirisYapildiMi)
+    @if (!Oturum.OturumKontrolEdildi || (Oturum.GirisYapildiMi && yukleniyor))
     {
-        <div class="kx-card" style="text-align:center; padding:32px 18px; margin-top:24px;">
+        <div class="kx-splash-card" role="status" aria-live="polite">
+            <div class="kx-splash-logo-wrap">
+                <img src="images/logo.png?v=4" alt="KadroX" class="kx-splash-logo" />
+            </div>
+            <div class="kx-splash-title">Kadro<span class="kx-neon-x">X</span></div>
+            <div class="kx-splash-bar"><span class="kx-splash-bar-fill"></span></div>
+            <div class="kx-splash-sub">Yükleniyor...</div>
+        </div>
+    }
+    else if (!Oturum.GirisYapildiMi)
+    {
+        <div class="kx-card kx-page-fade" style="text-align:center; padding:32px 18px; margin-top:24px;">
             <img src="images/logo.png?v=4" alt="KadroX" class="kx-logo-hero" />
             <h1 style="margin:0 0 6px; font-size:28px; font-weight:900;">Kadro<span class="kx-neon-x">X</span></h1>
             <p style="color:#94a3b8; font-size:13.5px; margin:0 0 24px;">Futbol arkadaşlarınla daha iyi!<br />Takımını kur, kadronu oluştur, sahaya çık.</p>
@@ -35,7 +46,7 @@
     }
     else if (aktifGrup == null)
     {
-        <div class="kx-card">
+        <div class="kx-card kx-page-fade">
             <div class="kx-card-title" style="margin-bottom:10px;">⚽ Takımını Kur veya Katıl</div>
             <p style="color:#94a3b8; font-size:13px; margin:0 0 14px;">Henüz bir grupta değilsin. Yeni bir halı saha grubu kurabilir ya da arkadaşının davet koduyla katılabilirsin.</p>
 
@@ -57,6 +68,7 @@
     }
     else
     {
+        <div class="kx-page-fade">
         <div class="kx-team-switcher" data-no-swipe="true">
             @foreach (var u in tumUyelikler)
             {
@@ -329,6 +341,7 @@
                 </div>
             </div>
         }
+        </div>
     }
 </div>
 
@@ -357,14 +370,22 @@
     private bool kopyalandi = false;
     private bool takimEkleAcik = false;
     private bool ayrilOnayAcik = false;
+    private bool yukleniyor = true;
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Oturum.GirisYapildiMi)
-            await Oturum.OturumuYukleAsync();
+        try
+        {
+            if (!Oturum.OturumKontrolEdildi || !Oturum.GirisYapildiMi)
+                await Oturum.OturumuYukleAsync();
 
-        if (Oturum.GirisYapildiMi && Oturum.AktifKullanici != null)
-            await VerileriYukle();
+            if (Oturum.GirisYapildiMi && Oturum.AktifKullanici != null)
+                await VerileriYukle();
+        }
+        finally
+        {
+            yukleniyor = false;
+        }
     }
 
     private async Task VerileriYukle()
@@ -387,17 +408,29 @@
         ayrilOnayAcik = false;
 
         tumUyelikler = await Db.GrupUyeleri
+            .AsNoTracking()
             .Include(u => u.Grup)
             .Where(u => u.KullaniciId == Oturum.AktifKullanici.Id)
             .OrderBy(u => u.Id)
             .ToListAsync();
 
-        aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
-        aktifGrup = aktifUyelik?.Grup;
+        if (!tumUyelikler.Any())
+        {
+            aktifUyelik = null;
+            aktifGrup = null;
+            return;
+        }
+
+        aktifUyelik = Oturum.AktifGrupId.HasValue
+            ? tumUyelikler.FirstOrDefault(u => u.GrupId == Oturum.AktifGrupId.Value) ?? tumUyelikler[0]
+            : tumUyelikler[0];
+        aktifGrup = aktifUyelik.Grup;
         if (aktifGrup == null) return;
 
-        grupUyeSayisi = await Db.GrupUyeleri.CountAsync(u => u.GrupId == aktifGrup.Id);
+        grupUyeSayisi = await Db.GrupUyeleri.AsNoTracking().CountAsync(u => u.GrupId == aktifGrup.Id);
         acikAnketler = await Db.ZamanAnketleri
+            .AsNoTracking()
+            .AsSplitQuery()
             .Where(a => a.GrupId == aktifGrup.Id && !a.Kapandi)
             .Include(a => a.Secenekler)
                 .ThenInclude(s => s.Oylar)
@@ -405,6 +438,8 @@
             .ToListAsync();
 
         var maclar = await Db.Maclar
+            .AsNoTracking()
+            .AsSplitQuery()
             .Where(m => m.GrupId == aktifGrup.Id)
             .Include(m => m.Katilimlar)
                 .ThenInclude(k => k.GrupUyesi)
@@ -438,10 +473,15 @@
         }
 
         var macIdler = maclar.Select(m => m.Id).ToList();
-        var motmOylari = await Db.OyuncuPuanlari
-            .Include(p => p.HedefUye)
-            .Where(p => macIdler.Contains(p.MacId) && p.MacinOyuncusuMu)
-            .ToListAsync();
+        var tumPuanlar = macIdler.Any()
+            ? await Db.OyuncuPuanlari
+                .AsNoTracking()
+                .Include(p => p.HedefUye)
+                .Where(p => macIdler.Contains(p.MacId))
+                .ToListAsync()
+            : new List<OyuncuPuani>();
+
+        var motmOylari = tumPuanlar.Where(p => p.MacinOyuncusuMu).ToList();
 
         var motmOdulSayilari = new Dictionary<int, (string Ad, int Odul)>();
         foreach (var macGrubu in motmOylari.GroupBy(p => p.MacId))
@@ -486,10 +526,10 @@
 
         if (aktifUyelik != null && katildigimBitenMaclar.Any())
         {
-            var bitenIdler = katildigimBitenMaclar.Select(m => m.Id).ToList();
-            var benimOylarim = await Db.OyuncuPuanlari
+            var bitenIdler = katildigimBitenMaclar.Select(m => m.Id).ToHashSet();
+            var benimOylarim = tumPuanlar
                 .Where(p => bitenIdler.Contains(p.MacId) && p.OyVerenUyeId == aktifUyelik.Id)
-                .ToListAsync();
+                .ToList();
 
             foreach (var m in katildigimBitenMaclar)
             {

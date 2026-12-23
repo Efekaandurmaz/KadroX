@@ -169,12 +169,6 @@ window.kadroxNav = (function () {
                 state.swipeEnabled = !!swipeEnabled;
                 state.navEl = navEl || state.navEl;
             }
-
-            if (direction && direction !== 0) {
-                mainEl.classList.remove('kx-glide-from-right', 'kx-glide-from-left');
-                void mainEl.offsetWidth;
-                mainEl.classList.add(direction > 0 ? 'kx-glide-from-right' : 'kx-glide-from-left');
-            }
         }
     }
 

@@ -271,7 +271,7 @@
 
         foreach (var k in takim)
         {
-            var mevki = k.GrupUyesi?.BirinciMevki;
+            var mevki = k.GrupUyesi?.BirinciMevki ?? k.MisafirMevki;
             if (mevki == "Kaleci")
                 kaleci.Add(k);
             else
@@ -291,7 +291,7 @@
         var belirsizler = new List<MacKatilim>();
         foreach (var k in kalanlar)
         {
-            switch (k.GrupUyesi?.BirinciMevki)
+            switch (k.GrupUyesi?.BirinciMevki ?? k.MisafirMevki)
             {
                 case "Defans":
                     defans.Add(k);

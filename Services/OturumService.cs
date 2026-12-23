@@ -17,6 +17,7 @@ public class OturumService
     public ApplicationUser? AktifKullanici { get; private set; }
     public int? AktifGrupId { get; private set; }
     public bool GirisYapildiMi => AktifKullanici != null;
+    public bool OturumKontrolEdildi { get; private set; } = false;
     public event Action? OnChange;
 
     public OturumService(ProtectedLocalStorage localStorage, IServiceScopeFactory scopeFactory)
@@ -34,7 +35,6 @@ public class OturumService
             {
                 AktifKullanici = null;
                 AktifGrupId = null;
-                OnChange?.Invoke();
                 return;
             }
 
@@ -51,17 +51,18 @@ public class OturumService
             {
                 AktifGrupId = null;
             }
-
-            OnChange?.Invoke();
         }
         catch (Exception ex) when (ex is InvalidOperationException or CryptographicException)
         {
             AktifKullanici = null;
-            OnChange?.Invoke();
         }
         catch
         {
             AktifKullanici = null;
+        }
+        finally
+        {
+            OturumKontrolEdildi = true;
             OnChange?.Invoke();
         }
     }
@@ -86,6 +87,7 @@ public class OturumService
             return (false, "Şifre hatalı. Lütfen tekrar dene.");
 
         AktifKullanici = user;
+        OturumKontrolEdildi = true;
         await _localStorage.SetAsync(StorageKey, user.Id);
         OnChange?.Invoke();
         return (true, null);
@@ -131,6 +133,7 @@ public class OturumService
         }
 
         AktifKullanici = user;
+        OturumKontrolEdildi = true;
         await _localStorage.SetAsync(StorageKey, user.Id);
         OnChange?.Invoke();
         return (true, null);
@@ -241,6 +244,7 @@ public class OturumService
     {
         AktifKullanici = null;
         AktifGrupId = null;
+        OturumKontrolEdildi = true;
         try
         {
             await _localStorage.DeleteAsync(StorageKey);

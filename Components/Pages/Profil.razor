@@ -20,6 +20,22 @@
 
     <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
+    @if (yukleniyor)
+    {
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-45 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-75"></div>
+        </div>
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-60 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-85"></div>
+        </div>
+    }
+    else
+    {
+    <div class="kx-page-fade">
     <FifaOyuncuKarti Ad="@gorunenAd"
                      Mevki="@secilenMevki"
                      MevkiKisa="@MevkiKisalt(secilenMevki)"
@@ -204,6 +220,8 @@
             </button>
         </div>
     }
+    </div>
+    }
 </div>
 
 @code {
@@ -230,6 +248,7 @@
     private string sifreHataMesaji = "";
     private bool sifreIslemde = false;
     private string bilgiMesaji = "";
+    private bool yukleniyor = true;
 
     private void SifreFormuAcKapat()
     {
@@ -284,17 +303,19 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Oturum.GirisYapildiMi)
-            await Oturum.OturumuYukleAsync();
-
-        if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+        try
         {
-            Nav.NavigateTo("");
-            return;
-        }
+            if (!Oturum.OturumKontrolEdildi || !Oturum.GirisYapildiMi)
+                await Oturum.OturumuYukleAsync();
 
-        aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
-        toplamTakimSayisi = await Db.GrupUyeleri.CountAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
+            if (!Oturum.GirisYapildiMi || Oturum.AktifKullanici == null)
+            {
+                Nav.NavigateTo("");
+                return;
+            }
+
+            aktifUyelik = await Oturum.AktifUyeligiGetirAsync(Db);
+        toplamTakimSayisi = await Db.GrupUyeleri.AsNoTracking().CountAsync(u => u.KullaniciId == Oturum.AktifKullanici.Id);
 
         if (aktifUyelik != null)
         {
@@ -305,6 +326,7 @@
             kalecideOynar = aktifUyelik.KalecideOynayabilir;
 
             var katilimlar = await Db.MacKatilimlari
+                .AsNoTracking()
                 .Include(k => k.Mac)
                 .Where(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
                 .ToListAsync();
@@ -344,6 +366,7 @@
             }
 
             var alinanPuanlar = await Db.OyuncuPuanlari
+                .AsNoTracking()
                 .Where(p => p.HedefUyeId == aktifUyelik.Id)
                 .ToListAsync();
 
@@ -362,6 +385,7 @@
             if (motmAdayMacIdler.Any())
             {
                 var macMotmOylari = await Db.OyuncuPuanlari
+                    .AsNoTracking()
                     .Where(p => motmAdayMacIdler.Contains(p.MacId) && p.MacinOyuncusuMu)
                     .ToListAsync();
 
@@ -388,6 +412,11 @@
             gorunenAd = !string.IsNullOrWhiteSpace(Oturum.AktifKullanici.AdSoyad)
                 ? Oturum.AktifKullanici.AdSoyad
                 : (Oturum.AktifKullanici.UserName ?? "Oyuncu");
+        }
+        }
+        finally
+        {
+            yukleniyor = false;
         }
     }
 

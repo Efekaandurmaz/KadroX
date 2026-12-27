@@ -26,19 +26,10 @@
 
     @if (introGoster || !Oturum.OturumKontrolEdildi)
     {
-        <div class="kx-splash-overlay @(introCarpiyor ? "impact" : "")" role="status" aria-live="polite">
-            <div class="kx-impact-bloom" aria-hidden="true"></div>
-            <div class="kx-impact-ring" aria-hidden="true"></div>
-            <div class="kx-impact-ring r2" aria-hidden="true"></div>
-
+        <div class="kx-splash-overlay @(introKapaniyor ? "closing" : "")" role="status" aria-live="polite">
             <div class="kx-splash-stage">
-                <div class="kx-splash-logo-scene">
-                    <img src="images/logo-base.png?v=1" alt="KadroX" class="kx-splash-logo-base" />
-                    <span class="kx-splash-ball-anchor" aria-hidden="true">
-                        <span class="kx-splash-ball-path">
-                            <img src="images/logo-ball.png?v=1" alt="" class="kx-splash-ball-img" />
-                        </span>
-                    </span>
+                <div class="kx-splash-logo-wrap">
+                    <img src="images/logo.png?v=4" alt="KadroX" class="kx-splash-logo" />
                 </div>
                 <div class="kx-splash-title">Kadro<span class="kx-neon-x">X</span></div>
                 <div class="kx-splash-bar"><span class="kx-splash-bar-fill"></span></div>
@@ -398,7 +389,7 @@
     private bool ayrilOnayAcik = false;
     private bool yukleniyor = true;
     private bool introGoster = false;
-    private bool introCarpiyor = false;
+    private bool introKapaniyor = false;
     private bool disposed = false;
 
     protected override async Task OnInitializedAsync()
@@ -426,22 +417,22 @@
             try
             {
                 var gecenMs = (int)(DateTime.UtcNow - introBaslangic).TotalMilliseconds;
-                if (gecenMs < 450)
-                    await Task.Delay(450 - gecenMs);
+                if (gecenMs < 260)
+                    await Task.Delay(260 - gecenMs);
 
                 if (disposed) return;
 
-                introCarpiyor = true;
+                introKapaniyor = true;
                 StateHasChanged();
 
-                await Task.Delay(840);
+                await Task.Delay(400);
                 if (disposed) return;
             }
             finally
             {
                 Oturum.IntroOynatildi = true;
                 introGoster = false;
-                introCarpiyor = false;
+                introKapaniyor = false;
             }
         }
     }

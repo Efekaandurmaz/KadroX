@@ -39,16 +39,6 @@
     }
     else
     {
-    <div class="kx-seg-tabs" style="--kx-seg: @(aktifSekme == "muze" ? 1 : 0);">
-        <div class="kx-seg-slider" aria-hidden="true"></div>
-        <button type="button" class="kx-seg-btn @(aktifSekme == "profil" ? "active" : "")" @onclick='() => aktifSekme = "profil"'>
-            👤 Profilim
-        </button>
-        <button type="button" class="kx-seg-btn @(aktifSekme == "muze" ? "active" : "")" @onclick='() => aktifSekme = "muze"'>
-            🏛️ Kupa Müzesi (@benimKupalar.Count)
-        </button>
-    </div>
-
     @if (aktifSekme == "profil")
     {
     <div class="kx-page-fade">
@@ -233,6 +223,18 @@
             <span style="color:#64748b;">&gt;</span>
         </a>
 
+        <button type="button" @onclick="MuzeyiAc"
+                style="width:100%; background:none; border:none; border-bottom:1px solid rgba(255,255,255,0.07); display:flex; align-items:center; justify-content:space-between; padding:13px 0; color:#fff; cursor:pointer; text-align:left;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span style="font-size:20px; color:#fbbf24;">🏛️</span>
+                <div>
+                    <div style="font-size:14px; font-weight:700;">Kupa Müzesi @(benimKupalar.Count > 0 ? $"({benimKupalar.Count})" : "")</div>
+                    <div style="font-size:11.5px; color:#94a3b8;">Kazanılan sezon kupaları ve vitrin</div>
+                </div>
+            </div>
+            <span style="color:#64748b;">&gt;</span>
+        </button>
+
         <a href="takim" style="display:flex; align-items:center; justify-content:space-between; padding:13px 0; border-bottom:1px solid rgba(255,255,255,0.07); text-decoration:none; color:#fff;">
             <div style="display:flex; align-items:center; gap:12px;">
                 <span style="font-size:20px; color:#10e856;">👥</span>
@@ -312,6 +314,9 @@
         };
 
         <div class="kx-page-fade">
+            <div style="margin-bottom:10px;">
+                <button type="button" class="kx-back-btn" @onclick='() => aktifSekme = "profil"'>← Profile Dön</button>
+            </div>
             <div class="kx-card kx-museum-summary-card">
                 <div class="kx-card-header" style="margin-bottom:10px;">
                     <div class="kx-card-title">🏛️ Kupa Müzesi</div>
@@ -398,6 +403,17 @@
     private List<SezonKupaService.KupaKaydi> benimKupalar = new();
     private int? aktifSezonSiram = null;
     private GrupUyesi? aktifUyelik;
+
+    private async Task MuzeyiAc()
+    {
+        aktifSekme = "muze";
+        try
+        {
+            await JS.InvokeVoidAsync("window.scrollTo", 0, 0);
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
     private int toplamTakimSayisi = 0;
     private string gorunenAd = "Oyuncu";
     private string secilenMevki = "Orta Saha";

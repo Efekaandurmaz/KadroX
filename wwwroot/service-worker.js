@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kadrox-cache-v25';
+const CACHE_NAME = 'kadrox-cache-v26';
 const STATIC_ASSETS = [
     '/app.css',
     '/pitch-drag.js',

@@ -375,6 +375,7 @@
     private bool bekleyenMotmEksik = false;
     private bool bekleyenPuanEksik = false;
     private int bekleyenOylamaSayisi = 0;
+    private int? yarimKalanPuanMacId = null;
 
     private string golKraliAd = "—";
     private int enCokGol = 0;
@@ -405,7 +406,18 @@
                 await Oturum.OturumuYukleAsync();
 
             if (Oturum.GirisYapildiMi && Oturum.AktifKullanici != null)
+            {
                 await VerileriYukle();
+                if (yarimKalanPuanMacId.HasValue)
+                {
+                    Oturum.IntroOynatildi = true;
+                    introGoster = false;
+                    introKapaniyor = false;
+                    yukleniyor = false;
+                    Nav.NavigateTo($"maclar?oyla={yarimKalanPuanMacId.Value}&panel=puan", replace: true);
+                    return;
+                }
+            }
         }
         finally
         {
@@ -589,6 +601,7 @@
         bekleyenMotmEksik = false;
         bekleyenPuanEksik = false;
         bekleyenOylamaSayisi = 0;
+        yarimKalanPuanMacId = null;
 
         if (aktifUyelik != null && katildigimBitenMaclar.Any())
         {
@@ -603,7 +616,10 @@
                 var hedefSayi = x.OynayanIdler.Count(id => id != aktifUyelik.Id);
                 var mOylar = benimOylarim.Where(p => p.MacId == m.Id).ToList();
                 var motmEksik = !mOylar.Any(p => p.MacinOyuncusuMu);
-                var puanEksik = mOylar.Count(p => p.Puan > 0 && x.OynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id) < hedefSayi;
+                var verilenPuanSayi = mOylar.Count(p => p.Puan > 0 && x.OynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id);
+                var puanEksik = verilenPuanSayi < hedefSayi;
+                if (verilenPuanSayi > 0 && puanEksik && !yarimKalanPuanMacId.HasValue)
+                    yarimKalanPuanMacId = m.Id;
                 if (motmEksik || puanEksik)
                 {
                     bekleyenOylamaSayisi++;

@@ -1,7 +1,9 @@
 @page "/siralamalar"
+@using System.Globalization
 @using Microsoft.EntityFrameworkCore
 @using KadroX.Data
 @using KadroX.Models
+@using KadroX.Services
 @inject ApplicationDbContext Db
 @inject KadroX.Services.OturumService Oturum
 @inject NavigationManager Nav
@@ -15,9 +17,19 @@
         <a href="maclar" style="color:#cbd5e1; text-decoration:none; font-size:20px;">📅</a>
     </div>
 
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; padding:0 2px;">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px; padding:0 2px;">
         <span style="font-size:26px;">🏆</span>
         <h2 style="margin:0; font-size:22px; font-weight:800; color:#fff;">Sıralamalar</h2>
+    </div>
+
+    <div class="kx-seg-tabs" style="--kx-seg: @(aktifSekme == "sezon" ? 1 : 0);">
+        <div class="kx-seg-slider" aria-hidden="true"></div>
+        <button type="button" class="kx-seg-btn @(aktifSekme == "genel" ? "active" : "")" @onclick='() => aktifSekme = "genel"'>
+            📊 Genel Sıralama
+        </button>
+        <button type="button" class="kx-seg-btn @(aktifSekme == "sezon" ? "active" : "")" @onclick='() => aktifSekme = "sezon"'>
+            🏆 Sezon Kupası
+        </button>
     </div>
 
     @if (yukleniyor)
@@ -41,7 +53,7 @@
             <a href="" class="kx-btn-neon-primary">Ana Sayfaya Dön</a>
         </div>
     }
-    else
+    else if (aktifSekme == "genel")
     {
         <div class="kx-page-fade">
         <div class="kx-card">
@@ -164,6 +176,128 @@
         </div>
         </div>
     }
+    else
+    {
+        var aktifSezon = sezonRaporu.AktifSezon;
+        var kalanMac = Math.Max(0, aktifSezon.HedefMacSayisi - aktifSezon.OynananMacSayisi);
+        var ilerlemeYuzde = (int)Math.Round((double)aktifSezon.OynananMacSayisi * 100.0 / aktifSezon.HedefMacSayisi);
+        var liderSatir = aktifSezon.PuanTablosu.FirstOrDefault(x => x.Puan > 0);
+        var golLiderSatir = aktifSezon.PuanTablosu.Where(x => x.Gol > 0).OrderByDescending(x => x.Gol).ThenByDescending(x => x.Puan).FirstOrDefault();
+        var motmLiderSatir = aktifSezon.PuanTablosu.Where(x => x.MotmSayisi > 0).OrderByDescending(x => x.MotmSayisi).ThenByDescending(x => x.Puan).FirstOrDefault();
+
+        <div class="kx-page-fade">
+            <div class="kx-card kx-season-card">
+                <div class="kx-card-header" style="margin-bottom:8px;">
+                    <div class="kx-card-title">🏆 Sezon @aktifSezon.SezonNo</div>
+                    <span class="kx-season-pill">@aktifSezon.OynananMacSayisi / @aktifSezon.HedefMacSayisi Maç</span>
+                </div>
+
+                <div class="kx-season-progress">
+                    <div class="kx-season-progress-fill" style="width:@(ilerlemeYuzde)%;"></div>
+                </div>
+                <div style="font-size:11.5px; color:#cbd5e1; margin:6px 0 10px;">
+                    @(kalanMac > 0 ? $"Kupaların verilmesine {kalanMac} maç kaldı! (Her 8 maçta 3 kupa)" : "Yeni sezon başlıyor!")
+                </div>
+
+                <div class="kx-season-leaders">
+                    <div class="kx-sleader-chip gold">
+                        <span class="kx-sleader-lbl">🏆 Lider</span>
+                        <strong>@(liderSatir != null ? $"{liderSatir.Ad} ({liderSatir.Puan}p)" : "—")</strong>
+                    </div>
+                    <div class="kx-sleader-chip emerald">
+                        <span class="kx-sleader-lbl">⚽ Gol</span>
+                        <strong>@(golLiderSatir != null ? $"{golLiderSatir.Ad} ({golLiderSatir.Gol})" : "—")</strong>
+                    </div>
+                    <div class="kx-sleader-chip purple">
+                        <span class="kx-sleader-lbl">👑 MOTM</span>
+                        <strong>@(motmLiderSatir != null ? $"{motmLiderSatir.Ad} ({motmLiderSatir.MotmSayisi})" : "—")</strong>
+                    </div>
+                </div>
+
+                @if (!aktifSezon.PuanTablosu.Any())
+                {
+                    <div style="text-align:center; color:#94a3b8; font-size:12.5px; padding:16px 0 4px;">
+                        Bu sezonda henüz tamamlanmış maç yok. İlk maç oynanınca puan durumu burada başlar!
+                    </div>
+                }
+                else
+                {
+                    <div class="kx-season-table-head">
+                        <span>#</span>
+                        <span>Oyuncu</span>
+                        <span>O</span>
+                        <span>G</span>
+                        <span>B</span>
+                        <span>M</span>
+                        <span style="text-align:right;">P</span>
+                    </div>
+
+                    @for (int i = 0; i < aktifSezon.PuanTablosu.Count; i++)
+                    {
+                        var o = aktifSezon.PuanTablosu[i];
+                        var sira = i + 1;
+                        var benimSatir = aktifUyeId.HasValue && o.UyeId == aktifUyeId.Value;
+                        <div class="kx-season-table-row @(benimSatir ? "kx-rank-row-me" : "")">
+                            <span style="font-weight:800; color:@(sira <= 3 ? "#fbbf24" : "#94a3b8");">
+                                @(sira == 1 ? "🏆" : sira.ToString())
+                            </span>
+                            <a href="oyuncu/@o.UyeId" class="kx-player-link" style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@o.Ad</a>
+                            <span style="color:#94a3b8;">@o.Oynanan</span>
+                            <span style="color:#86efac;">@o.Galibiyet</span>
+                            <span style="color:#fde68a;">@o.Beraberlik</span>
+                            <span style="color:#fca5a5;">@o.Maglubiyet</span>
+                            <span style="text-align:right; font-weight:900; color:#10e856;">@o.Puan</span>
+                        </div>
+                    }
+
+                    <div style="font-size:10.5px; color:#64748b; text-align:center; margin-top:8px;">
+                        G: +3 • B: +1 • M: 0 (Eşitlikte averaj → reyting)
+                    </div>
+                }
+            </div>
+
+            <div class="kx-section-label">🏛️ Tamamlanan Sezonlar (@sezonRaporu.TamamlananSezonlar.Count)</div>
+
+            @if (!sezonRaporu.TamamlananSezonlar.Any())
+            {
+                <div class="kx-card" style="text-align:center; padding:20px 14px;">
+                    <div style="font-size:26px; margin-bottom:6px;">🏛️</div>
+                    <div style="font-size:13.5px; font-weight:700; color:#fff; margin-bottom:4px;">İlk kupalar yolda!</div>
+                    <div style="font-size:12px; color:#94a3b8;">
+                        8 maç tamamlandığında 🏆 Sezon Şampiyonu, ⚽ Gol Kralı ve 👑 MOTM Kralı kupaları otomatik olarak sahiplerinin müzesine eklenir.
+                    </div>
+                </div>
+            }
+            else
+            {
+                @foreach (var s in sezonRaporu.TamamlananSezonlar)
+                {
+                    var tarihStr = s.BaslangicTarihi.HasValue && s.BitisTarihi.HasValue
+                        ? $"{s.BaslangicTarihi.Value.ToString("dd MMM", TrCulture)} – {s.BitisTarihi.Value.ToString("dd MMM yyyy", TrCulture)}"
+                        : "";
+                    <div class="kx-card" style="padding:13px;">
+                        <div class="kx-card-header" style="margin-bottom:8px;">
+                            <div class="kx-card-title" style="font-size:14px;">🏆 Sezon @s.SezonNo Kazananları</div>
+                            <span style="font-size:11px; color:#94a3b8;">@tarihStr</span>
+                        </div>
+                        <div class="kx-past-season-winners">
+                            @foreach (var kupa in s.Kupalar)
+                            {
+                                var css = kupa.Tur == "Sampiyon" ? "gold" : (kupa.Tur == "GolKrali" ? "emerald" : "purple");
+                                <a href="oyuncu/@kupa.UyeId" class="kx-past-trophy-pill @css">
+                                    <span>@kupa.Ikon</span>
+                                    <div style="min-width:0;">
+                                        <div class="kx-past-trophy-lbl">@kupa.Baslik</div>
+                                        <div class="kx-past-trophy-val">@kupa.OyuncuAd • @kupa.DegerEtiketi</div>
+                                    </div>
+                                </a>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -180,9 +314,12 @@
         public double OrtalamaReyting => OySayisi > 0 ? (double)ToplamReyting / OySayisi : 0;
     }
 
+    private static readonly CultureInfo TrCulture = new("tr-TR");
     private const int GenelVarsayilanLimit = 5;
     private const int AltKartLimit = 3;
 
+    private string aktifSekme = "genel";
+    private SezonKupaService.GrupSezonRaporu sezonRaporu = new();
     private Grup? aktifGrup;
     private int? aktifUyeId;
     private int? benimSiraNo;
@@ -292,6 +429,7 @@
 
         golSiralamasi = liste.Where(x => x.Gol > 0).OrderByDescending(x => x.Gol).ToList();
         motmSiralamasi = liste.Where(x => x.MotmSayisi > 0).OrderByDescending(x => x.MotmSayisi).ToList();
+        sezonRaporu = SezonKupaService.Hesapla(maclar, puanKayitlari);
         }
         finally
         {

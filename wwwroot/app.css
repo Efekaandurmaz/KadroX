@@ -3871,6 +3871,393 @@ select.kx-input option {
     text-align: center;
 }
 
+/* ===== 8-Match Season Cup & Trophy Museum ===== */
+.kx-season-card {
+    border-color: rgba(251, 191, 36, 0.35);
+}
+
+.kx-season-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.48);
+    color: #fde047;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.kx-season-progress {
+    width: 100%;
+    height: 7px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.kx-season-progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #fbbf24, #10e856);
+    transition: width 0.35s ease;
+}
+
+.kx-season-leaders {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.kx-sleader-chip {
+    padding: 7px 6px;
+    border-radius: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+    min-width: 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(2, 10, 5, 0.6);
+}
+
+.kx-sleader-chip.gold { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.09); }
+.kx-sleader-chip.emerald { border-color: rgba(16, 232, 86, 0.42); background: rgba(16, 232, 86, 0.08); }
+.kx-sleader-chip.purple { border-color: rgba(168, 85, 247, 0.45); background: rgba(168, 85, 247, 0.09); }
+
+.kx-sleader-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+}
+
+.kx-sleader-chip strong {
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.kx-season-table-head,
+.kx-season-table-row {
+    display: grid;
+    grid-template-columns: 24px 1fr 24px 24px 24px 24px 30px;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+}
+
+.kx-season-table-head {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #64748b;
+    padding: 0 4px 7px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.kx-season-table-head span:nth-child(2),
+.kx-season-table-row a {
+    text-align: left;
+}
+
+.kx-season-table-row {
+    font-size: 12px;
+    padding: 9px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.kx-past-season-winners {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.kx-past-trophy-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    text-decoration: none;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(2, 10, 5, 0.62);
+}
+
+.kx-past-trophy-pill > span {
+    font-size: 20px;
+}
+
+.kx-past-trophy-pill.gold { border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.1); }
+.kx-past-trophy-pill.emerald { border-color: rgba(16, 232, 86, 0.45); background: rgba(16, 232, 86, 0.09); }
+.kx-past-trophy-pill.purple { border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.1); }
+
+.kx-past-trophy-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+}
+
+.kx-past-trophy-val {
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+}
+
+.kx-museum-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.kx-msum-box {
+    padding: 12px 6px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(2, 10, 5, 0.65);
+}
+
+.kx-msum-box.gold { border-color: rgba(251, 191, 36, 0.52); background: linear-gradient(160deg, rgba(251, 191, 36, 0.18), rgba(2, 10, 5, 0.72)); }
+.kx-msum-box.emerald { border-color: rgba(16, 232, 86, 0.48); background: linear-gradient(160deg, rgba(16, 232, 86, 0.16), rgba(2, 10, 5, 0.72)); }
+.kx-msum-box.purple { border-color: rgba(168, 85, 247, 0.52); background: linear-gradient(160deg, rgba(168, 85, 247, 0.18), rgba(2, 10, 5, 0.72)); }
+
+.kx-msum-icon { font-size: 20px; }
+.kx-msum-box strong { font-size: 22px; font-weight: 900; color: #fff; line-height: 1.1; }
+.kx-msum-box small { font-size: 10.5px; font-weight: 700; color: #cbd5e1; }
+
+.kx-museum-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.kx-trophy-card {
+    position: relative;
+    padding: 14px 10px;
+    border-radius: 16px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(165deg, rgba(16, 32, 24, 0.92), rgba(2, 10, 5, 0.96));
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.kx-trophy-card.compact {
+    padding: 11px 8px;
+}
+
+.kx-trophy-card.gold {
+    border-color: rgba(251, 191, 36, 0.65);
+    background: linear-gradient(165deg, rgba(92, 68, 8, 0.65), rgba(14, 18, 12, 0.96));
+}
+
+.kx-trophy-card.emerald {
+    border-color: rgba(16, 232, 86, 0.58);
+    background: linear-gradient(165deg, rgba(6, 72, 34, 0.65), rgba(6, 18, 12, 0.96));
+}
+
+.kx-trophy-card.purple {
+    border-color: rgba(168, 85, 247, 0.62);
+    background: linear-gradient(165deg, rgba(64, 20, 96, 0.65), rgba(10, 12, 18, 0.96));
+}
+
+.kx-trophy-season {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #fde68a;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(2, 10, 5, 0.55);
+}
+
+.kx-trophy-icon {
+    font-size: 32px;
+    line-height: 1.2;
+    margin: 2px 0;
+}
+
+.kx-trophy-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #fff;
+}
+
+.kx-trophy-val {
+    font-size: 12px;
+    font-weight: 800;
+    color: #4ade80;
+}
+
+.kx-trophy-card.gold .kx-trophy-val { color: #fde047; }
+.kx-trophy-card.purple .kx-trophy-val { color: #d8b4fe; }
+
+.kx-trophy-date {
+    font-size: 10px;
+    color: #94a3b8;
+}
+
+/* ===== 3D Trophy Vitrine with Multi-Win Badges ===== */
+.kx-trophy-vitrine {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.kx-vitrine-card {
+    padding: 8px 6px 10px;
+    border-radius: 14px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(180deg, rgba(12, 26, 18, 0.94), rgba(2, 10, 5, 0.98));
+    min-width: 0;
+}
+
+.kx-vitrine-card.gold {
+    border-color: rgba(251, 191, 36, 0.62);
+    box-shadow: 0 6px 18px rgba(251, 191, 36, 0.16);
+}
+
+.kx-vitrine-card.emerald {
+    border-color: rgba(16, 232, 86, 0.56);
+    box-shadow: 0 6px 18px rgba(16, 232, 86, 0.14);
+}
+
+.kx-vitrine-card.purple {
+    border-color: rgba(168, 85, 247, 0.58);
+    box-shadow: 0 6px 18px rgba(168, 85, 247, 0.16);
+}
+
+.kx-vitrine-card.locked {
+    border-color: rgba(148, 163, 184, 0.22);
+    box-shadow: none;
+}
+
+.kx-trophy-img-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 11px;
+    overflow: hidden;
+    background: #07150e;
+}
+
+.kx-vitrine-card.purple .kx-trophy-img-wrap {
+    background: #0d0a18;
+}
+
+.kx-trophy-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.kx-vitrine-card.locked .kx-trophy-img {
+    filter: grayscale(1) brightness(0.45);
+    opacity: 0.55;
+}
+
+.kx-trophy-count-badge {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #020a05;
+    background: #fbbf24;
+    border: 1.5px solid #020a05;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+}
+
+.kx-trophy-count-badge.emerald {
+    background: #4ade80;
+}
+
+.kx-trophy-count-badge.purple {
+    background: #c084fc;
+    color: #fff;
+}
+
+.kx-vitrine-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #f8fafc;
+    line-height: 1.2;
+}
+
+.kx-vitrine-card.locked .kx-vitrine-title {
+    color: #94a3b8;
+}
+
+.kx-vitrine-sub {
+    font-size: 10px;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.kx-trophy-seasons {
+    font-size: 10px;
+    font-weight: 700;
+    color: #fde68a;
+}
+
+.kx-vitrine-card.emerald .kx-trophy-seasons { color: #86efac; }
+.kx-vitrine-card.purple .kx-trophy-seasons { color: #d8b4fe; }
+
+.kx-trophy-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.kx-trophy-history-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 9px;
+    border-radius: 12px;
+    background: rgba(2, 10, 5, 0.64);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.kx-trophy-history-row.gold { border-color: rgba(251, 191, 36, 0.4); }
+.kx-trophy-history-row.emerald { border-color: rgba(16, 232, 86, 0.36); }
+.kx-trophy-history-row.purple { border-color: rgba(168, 85, 247, 0.4); }
+
+.kx-trophy-mini-img {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
 /* ===== Position-Grouped Squad Rows (KL -> DF -> OS -> FV) ===== */
 .kx-pos-groups {
     display: flex;

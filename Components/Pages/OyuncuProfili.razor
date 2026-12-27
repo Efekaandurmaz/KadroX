@@ -1,7 +1,9 @@
 @page "/oyuncu/{UyeId:int}"
+@using System.Globalization
 @using Microsoft.EntityFrameworkCore
 @using KadroX.Data
 @using KadroX.Models
+@using KadroX.Services
 @inject ApplicationDbContext Db
 @inject KadroX.Services.OturumService Oturum
 @inject KadroX.Services.GrupYonetimService GrupYonetim
@@ -99,6 +101,48 @@
             }
         </div>
 
+        @if (hedefKupalar.Any())
+        {
+            var kupaTurleri = new (string Tur, string Baslik, string Gorsel, string Css)[]
+            {
+                ("Sampiyon", "Şampiyon", "images/trophies/sampiyon.png?v=1", "gold"),
+                ("GolKrali", "Gol Kralı", "images/trophies/gol-krali.png?v=1", "emerald"),
+                ("Motm", "MOTM Kralı", "images/trophies/motm.png?v=1", "purple")
+            };
+            <div class="kx-card">
+                <div class="kx-card-header" style="margin-bottom:10px;">
+                    <div class="kx-card-title">🏛️ Kupa Müzesi</div>
+                    <span class="kx-season-pill">@hedefKupalar.Count Kupa</span>
+                </div>
+                <div class="kx-trophy-vitrine">
+                    @foreach (var tur in kupaTurleri)
+                    {
+                        var kazanilan = hedefKupalar.Where(k => k.Tur == tur.Tur).OrderBy(k => k.SezonNo).ToList();
+                        var sayi = kazanilan.Count;
+                        var kilitli = sayi == 0;
+                        <div class="kx-vitrine-card @tur.Css @(kilitli ? "locked" : "")">
+                            <div class="kx-trophy-img-wrap">
+                                <img src="@tur.Gorsel" alt="@tur.Baslik" class="kx-trophy-img" loading="lazy" />
+                                @if (sayi > 1)
+                                {
+                                    <span class="kx-trophy-count-badge @tur.Css">×@sayi</span>
+                                }
+                            </div>
+                            <div class="kx-vitrine-title">@tur.Baslik</div>
+                            @if (!kilitli)
+                            {
+                                <div class="kx-trophy-seasons">@string.Join(", ", kazanilan.Select(x => $"S{x.SezonNo}"))</div>
+                            }
+                            else
+                            {
+                                <div class="kx-vitrine-sub">—</div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
         @if (aktifUyelik != null && hedefUye.Id != aktifUyelik.Id && (ayniTakimMac > 0 || karsiTakimMac > 0))
         {
             <div class="kx-card">
@@ -173,6 +217,8 @@
 @code {
     [Parameter] public int UyeId { get; set; }
 
+    private static readonly CultureInfo TrCulture = new("tr-TR");
+    private List<SezonKupaService.KupaKaydi> hedefKupalar = new();
     private GrupUyesi? aktifUyelik;
     private GrupUyesi? hedefUye;
 
@@ -305,6 +351,26 @@
         {
             motmSayisi = 0;
         }
+
+        var grupMaclar = await Db.Maclar
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Where(m => m.GrupId == aktifUyelik.GrupId && m.Durum == "Oynandi")
+            .Include(m => m.Katilimlar)
+                .ThenInclude(k => k.GrupUyesi)
+            .ToListAsync();
+
+        var grupMacIdler = grupMaclar.Select(m => m.Id).ToList();
+        var grupPuanlar = grupMacIdler.Any()
+            ? await Db.OyuncuPuanlari
+                .AsNoTracking()
+                .Include(p => p.HedefUye)
+                .Where(p => grupMacIdler.Contains(p.MacId))
+                .ToListAsync()
+            : new List<OyuncuPuani>();
+
+        var rapor = SezonKupaService.Hesapla(grupMaclar, grupPuanlar);
+        hedefKupalar = rapor.TumKupalar.Where(k => k.UyeId == hedefUye.Id).ToList();
 
         // Head-to-head & teammate stats with active user
         ayniTakimMac = 0;

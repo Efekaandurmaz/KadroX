@@ -1,8 +1,9 @@
-const CACHE_NAME = 'kadrox-cache-v26';
+const CACHE_NAME = 'kadrox-cache-v28';
 const STATIC_ASSETS = [
     '/app.css',
     '/pitch-drag.js',
     '/nav-gestures.js',
+    '/push-client.js',
     '/images/logo.png',
     '/manifest.json',
     '/icons/icon-192.png',
@@ -59,5 +60,64 @@ self.addEventListener('fetch', (event) => {
                 return response;
             })
             .catch(() => caches.match(request))
+    );
+});
+
+self.addEventListener('push', (event) => {
+    let data = {
+        title: 'KadroX',
+        body: 'Yeni bir bildirim var ⚽',
+        url: '/',
+        tag: 'kadrox-notify'
+    };
+
+    if (event.data) {
+        try {
+            const parsed = event.data.json();
+            if (parsed && typeof parsed === 'object') {
+                data.title = parsed.title || data.title;
+                data.body = parsed.body || data.body;
+                data.url = parsed.url || data.url;
+                data.tag = parsed.tag || data.tag;
+            }
+        } catch (e) {
+            try {
+                data.body = event.data.text() || data.body;
+            } catch (_) { }
+        }
+    }
+
+    const options = {
+        body: data.body,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        vibrate: [140, 60, 140],
+        tag: data.tag,
+        renotify: true,
+        data: { url: data.url }
+    };
+
+    event.waitUntil(self.registration.showNotification(data.title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const targetPath = (event.notification.data && event.notification.data.url) ? event.notification.data.url : '/';
+    const targetUrl = new URL(targetPath, self.location.origin).href;
+
+    event.waitUntil(
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+            for (const client of windowClients) {
+                if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+                    if ('navigate' in client) {
+                        return client.navigate(targetUrl).then((c) => (c ? c.focus() : client.focus()));
+                    }
+                    return client.focus();
+                }
+            }
+            if (clients.openWindow) {
+                return clients.openWindow(targetUrl);
+            }
+        })
     );
 });

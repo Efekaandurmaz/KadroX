@@ -19,6 +19,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     public DbSet<AnketSecenegi> AnketSecenekleri => Set<AnketSecenegi>();
     public DbSet<AnketOyu> AnketOylari => Set<AnketOyu>();
     public DbSet<OyuncuPuani> OyuncuPuanlari => Set<OyuncuPuani>();
+    public DbSet<UygulamaAyari> UygulamaAyarlari => Set<UygulamaAyari>();
+    public DbSet<PushAbonelik> PushAbonelikleri => Set<PushAbonelik>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -47,5 +49,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .WithMany()
             .HasForeignKey(o => o.GrupUyesiId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<PushAbonelik>()
+            .HasIndex(p => p.KullaniciId);
     }
 }

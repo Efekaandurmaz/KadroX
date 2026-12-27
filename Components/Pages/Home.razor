@@ -7,6 +7,7 @@
 @inject ApplicationDbContext Db
 @inject KadroX.Services.OturumService Oturum
 @inject KadroX.Services.GrupYonetimService GrupYonetim
+@inject KadroX.Services.WebPushService WebPush
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -146,6 +147,34 @@
                 @(kopyalandi ? "✓ Kopyalandı" : "📋 Kopyala")
             </button>
         </div>
+
+        @if (pushYuklendi && !pushGizle)
+        {
+            @if (pushDestekleniyor && !pushAbone && pushIzin != "denied")
+            {
+                <div class="kx-push-prompt-card kx-panel-reveal">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:13px; font-weight:800; color:#e2e8f0;">🔔 Telefona Anlık Bildirim Al</div>
+                        <div style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">Yeni maç, anket ve oylama açıldığında anında haberin olsun.</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                        <button type="button" class="kx-push-btn primary sm" disabled="@pushIslemde" @onclick="HomeBildirimleriAc">
+                            @(pushIslemde ? "..." : "Aç")
+                        </button>
+                        <button type="button" class="kx-subtle-link-btn" style="padding:4px 6px;" @onclick="() => pushGizle = true" aria-label="Kapat">✕</button>
+                    </div>
+                </div>
+            }
+            else if (pushIos && !pushStandalone)
+            {
+                <div class="kx-push-prompt-card ios kx-panel-reveal">
+                    <div style="font-size:11.5px; color:#e2e8f0; line-height:1.35; flex:1;">
+                        📱 iPhone'da anlık bildirim için Safari'den <strong>Paylaş → Ana Ekrana Ekle</strong> yapıp KadroX'u oradan aç.
+                    </div>
+                    <button type="button" class="kx-subtle-link-btn" style="padding:4px 6px; flex-shrink:0;" @onclick="() => pushGizle = true" aria-label="Kapat">✕</button>
+                </div>
+            }
+        }
 
         @if (bekleyenOylamaMac != null)
         {
@@ -356,6 +385,18 @@
                         <span style="font-size:12px; color:#38bdf8;">Mavi</span>
                     </div>
                 </div>
+                @if (!string.IsNullOrWhiteSpace(sonOynananMac.VideoUrl))
+                {
+                    <a href="@sonOynananMac.VideoUrl" target="_blank" rel="noopener noreferrer" class="kx-video-watch-btn" style="margin-top:12px;">
+                        📺 Son Maçı İzle (Sosyal Halı Saha)
+                    </a>
+                }
+                else
+                {
+                    <div class="kx-video-empty" style="margin-top:10px;">
+                        📺 Maç videosu daha yüklenmemiş.
+                    </div>
+                }
             </div>
         }
         </div>
@@ -392,6 +433,85 @@
     private bool introGoster = false;
     private bool introKapaniyor = false;
     private bool disposed = false;
+
+    private bool pushKontrolEdildi = false;
+    private bool pushYuklendi = false;
+    private bool pushDestekleniyor = false;
+    private bool pushIos = false;
+    private bool pushStandalone = false;
+    private bool pushAbone = false;
+    private string pushIzin = "default";
+    private bool pushGizle = false;
+    private bool pushIslemde = false;
+
+    private sealed class PushStatusDto
+    {
+        public bool Supported { get; set; }
+        public bool IsIos { get; set; }
+        public bool IsStandalone { get; set; }
+        public string Permission { get; set; } = "default";
+        public bool Subscribed { get; set; }
+    }
+
+    private sealed class PushSubDto
+    {
+        public bool Ok { get; set; }
+        public string Permission { get; set; } = "";
+        public string Endpoint { get; set; } = "";
+        public string P256dh { get; set; } = "";
+        public string Auth { get; set; } = "";
+        public string Error { get; set; } = "";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!pushKontrolEdildi && !yukleniyor && !introGoster && Oturum.GirisYapildiMi && aktifGrup != null)
+        {
+            pushKontrolEdildi = true;
+            try
+            {
+                var s = await JS.InvokeAsync<PushStatusDto>("kadroxPush.getStatus");
+                pushDestekleniyor = s.Supported;
+                pushIos = s.IsIos;
+                pushStandalone = s.IsStandalone;
+                pushIzin = s.Permission;
+                pushAbone = s.Subscribed;
+                pushYuklendi = true;
+                if (!disposed)
+                    await InvokeAsync(StateHasChanged);
+            }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        }
+    }
+
+    private async Task HomeBildirimleriAc()
+    {
+        if (Oturum.AktifKullanici == null || pushIslemde) return;
+        pushIslemde = true;
+        try
+        {
+            var pubKey = await WebPush.PublicKeyGetirAsync();
+            var res = await JS.InvokeAsync<PushSubDto>("kadroxPush.subscribe", pubKey);
+            if (!res.Ok)
+            {
+                if (!string.IsNullOrEmpty(res.Permission))
+                    pushIzin = res.Permission;
+                bilgiMesaji = string.IsNullOrWhiteSpace(res.Error) ? "Bildirimler açılamadı." : res.Error;
+                return;
+            }
+
+            await WebPush.AboneOlAsync(Oturum.AktifKullanici.Id, res.Endpoint, res.P256dh, res.Auth);
+            pushAbone = true;
+            pushIzin = "granted";
+            bilgiMesaji = "🔔 Anlık bildirimler açıldı! Profil'den test bildirimi atabilirsin.";
+        }
+        catch (JSDisconnectedException) { }
+        finally
+        {
+            pushIslemde = false;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {

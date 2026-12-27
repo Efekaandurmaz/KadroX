@@ -4,7 +4,9 @@
 @using KadroX.Models
 @inject ApplicationDbContext Db
 @inject KadroX.Services.OturumService Oturum
+@inject KadroX.Services.WebPushService WebPush
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <div class="kx-dashboard">
     <div class="kx-topbar">
@@ -131,6 +133,69 @@
         </div>
     }
 
+    <div class="kx-card kx-push-card">
+        <div class="kx-card-header" style="margin-bottom:8px;">
+            <div class="kx-card-title">🔔 Anlık Bildirimler</div>
+            @if (pushYuklendi)
+            {
+                if (pushAbone)
+                {
+                    <span class="kx-push-status-pill on">✅ Açık</span>
+                }
+                else if (pushIzin == "denied")
+                {
+                    <span class="kx-push-status-pill warn">🚫 Engelli</span>
+                }
+                else
+                {
+                    <span class="kx-push-status-pill off">🔕 Kapalı</span>
+                }
+            }
+        </div>
+
+        @if (!pushYuklendi)
+        {
+            <div style="font-size:12px; color:#94a3b8;">Durum kontrol ediliyor...</div>
+        }
+        else if (!pushDestekleniyor)
+        {
+            <div style="font-size:12px; color:#cbd5e1; line-height:1.45;">
+                @(pushIos && !pushStandalone
+                    ? "📱 iPhone'da anlık bildirim için Safari'den Paylaş → Ana Ekrana Ekle yapıp KadroX'u oradan açmalısın."
+                    : "Bu tarayıcı anlık bildirimleri desteklemiyor. Güncel Chrome veya Safari kullanabilirsin.")
+            </div>
+        }
+        else if (pushIzin == "denied")
+        {
+            <div style="font-size:12px; color:#fecaca; line-height:1.45;">
+                Bildirim izni tarayıcı ayarlarında engellenmiş. Telefon ayarlarından KadroX bildirimlerine izin verip sayfayı yenile.
+            </div>
+        }
+        else
+        {
+            <div style="font-size:12px; color:#cbd5e1; margin-bottom:10px; line-height:1.4;">
+                Yeni maç, anket, yedekten kadroya giriş ve maç sonu oylama açıldığında telefonuna gerçek bildirim düşer.
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                @if (!pushAbone)
+                {
+                    <button type="button" class="kx-push-btn primary" disabled="@pushIslemde" @onclick="BildirimleriAc">
+                        @(pushIslemde ? "Açılıyor..." : "🔔 Bildirimleri Aç")
+                    </button>
+                }
+                else
+                {
+                    <button type="button" class="kx-push-btn test" disabled="@pushIslemde" @onclick="TestBildirimiGonder">
+                        @(pushIslemde ? "Gönderiliyor..." : "📨 Test Bildirimi Gönder")
+                    </button>
+                    <button type="button" class="kx-push-btn danger" disabled="@pushIslemde" @onclick="BildirimleriKapat">
+                        🔕 Kapat
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
     <div class="kx-card" style="padding:6px 14px;">
         <a href="siralamalar" style="display:flex; align-items:center; justify-content:space-between; padding:13px 0; border-bottom:1px solid rgba(255,255,255,0.07); text-decoration:none; color:#fff;">
             <div style="display:flex; align-items:center; gap:12px;">
@@ -249,6 +314,135 @@
     private bool sifreIslemde = false;
     private string bilgiMesaji = "";
     private bool yukleniyor = true;
+
+    private bool pushKontrolEdildi = false;
+    private bool pushYuklendi = false;
+    private bool pushDestekleniyor = false;
+    private bool pushIos = false;
+    private bool pushStandalone = false;
+    private bool pushAbone = false;
+    private string pushIzin = "default";
+    private string pushEndpoint = "";
+    private bool pushIslemde = false;
+
+    private sealed class PushStatusDto
+    {
+        public bool Supported { get; set; }
+        public bool IsIos { get; set; }
+        public bool IsStandalone { get; set; }
+        public string Permission { get; set; } = "default";
+        public bool Subscribed { get; set; }
+        public string Endpoint { get; set; } = "";
+    }
+
+    private sealed class PushSubDto
+    {
+        public bool Ok { get; set; }
+        public string Permission { get; set; } = "";
+        public string Endpoint { get; set; } = "";
+        public string P256dh { get; set; } = "";
+        public string Auth { get; set; } = "";
+        public string Error { get; set; } = "";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!pushKontrolEdildi && !yukleniyor && Oturum.GirisYapildiMi)
+        {
+            pushKontrolEdildi = true;
+            await PushDurumunuYenileAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task PushDurumunuYenileAsync()
+    {
+        try
+        {
+            var s = await JS.InvokeAsync<PushStatusDto>("kadroxPush.getStatus");
+            pushDestekleniyor = s.Supported;
+            pushIos = s.IsIos;
+            pushStandalone = s.IsStandalone;
+            pushIzin = s.Permission;
+            pushAbone = s.Subscribed;
+            pushEndpoint = s.Endpoint;
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        finally
+        {
+            pushYuklendi = true;
+        }
+    }
+
+    private async Task BildirimleriAc()
+    {
+        if (Oturum.AktifKullanici == null || pushIslemde) return;
+        pushIslemde = true;
+        try
+        {
+            var pubKey = await WebPush.PublicKeyGetirAsync();
+            var res = await JS.InvokeAsync<PushSubDto>("kadroxPush.subscribe", pubKey);
+            if (!res.Ok)
+            {
+                if (!string.IsNullOrEmpty(res.Permission))
+                    pushIzin = res.Permission;
+                bilgiMesaji = string.IsNullOrWhiteSpace(res.Error) ? "Bildirimler açılamadı." : res.Error;
+                return;
+            }
+
+            await WebPush.AboneOlAsync(Oturum.AktifKullanici.Id, res.Endpoint, res.P256dh, res.Auth);
+            pushAbone = true;
+            pushIzin = "granted";
+            pushEndpoint = res.Endpoint;
+            bilgiMesaji = "🔔 Telefona anlık bildirimler açıldı!";
+        }
+        catch (JSDisconnectedException) { }
+        catch (Exception ex)
+        {
+            bilgiMesaji = "Bildirim açılırken hata: " + ex.Message;
+        }
+        finally
+        {
+            pushIslemde = false;
+        }
+    }
+
+    private async Task BildirimleriKapat()
+    {
+        if (pushIslemde) return;
+        pushIslemde = true;
+        try
+        {
+            var res = await JS.InvokeAsync<PushSubDto>("kadroxPush.unsubscribe");
+            var ep = !string.IsNullOrEmpty(res.Endpoint) ? res.Endpoint : pushEndpoint;
+            if (!string.IsNullOrEmpty(ep))
+                await WebPush.AbonelikIptalAsync(ep);
+            pushAbone = false;
+            pushEndpoint = "";
+            bilgiMesaji = "🔕 Bu cihaz için bildirimler kapatıldı.";
+        }
+        catch (JSDisconnectedException) { }
+        finally
+        {
+            pushIslemde = false;
+        }
+    }
+
+    private async Task TestBildirimiGonder()
+    {
+        if (Oturum.AktifKullanici == null || pushIslemde) return;
+        pushIslemde = true;
+        try
+        {
+            var sonuc = await WebPush.KullaniciyaTestGonderAsync(Oturum.AktifKullanici.Id);
+            bilgiMesaji = sonuc.Mesaj;
+        }
+        finally
+        {
+            pushIslemde = false;
+        }
+    }
 
     private void SifreFormuAcKapat()
     {

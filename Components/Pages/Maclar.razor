@@ -7,6 +7,7 @@
 @inject ApplicationDbContext Db
 @inject KadroX.Services.OturumService Oturum
 @inject KadroX.Services.GrupYonetimService GrupYonetim
+@inject KadroX.Services.WebPushService WebPush
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -864,6 +865,10 @@
                         <div class="kx-finished-left">
                             <div class="kx-finished-title">
                                 🏟️ @mac.SahaAdi
+                                @if (!string.IsNullOrWhiteSpace(mac.VideoUrl))
+                                {
+                                    <span class="kx-video-pill-badge">📺 Video</span>
+                                }
                                 @if (benimOyBekliyor)
                                 {
                                     <span class="kx-vote-pill-badge">🔔 Oy Ver</span>
@@ -891,6 +896,63 @@
                     @if (acikMi)
                     {
                         <div class="kx-finished-body">
+                            <div class="kx-video-box">
+                                @if (!string.IsNullOrWhiteSpace(mac.VideoUrl))
+                                {
+                                    <div class="kx-video-watch-row">
+                                        <a href="@mac.VideoUrl" target="_blank" rel="noopener noreferrer" class="kx-video-watch-btn">
+                                            📺 Maçı İzle (Sosyal Halı Saha)
+                                        </a>
+                                        @if (aktifUyelik?.Rol == "Kurucu")
+                                        {
+                                            <button type="button" class="kx-mini-action-btn" title="Video Linkini Düzenle"
+                                                    style="padding:9px 10px; border-radius:10px; font-size:12px;"
+                                                    @onclick="() => VideoDuzenleAcKapat(mac)">
+                                                ✏️
+                                            </button>
+                                            <button type="button" class="kx-mini-danger-btn" title="Video Linkini Kaldır"
+                                                    style="padding:9px 10px; border-radius:10px; font-size:12px;"
+                                                    @onclick="() => VideoLinkSil(mac.Id)">
+                                                🗑️
+                                            </button>
+                                        }
+                                    </div>
+
+                                    @if (videoDuzenleMacId == mac.Id && aktifUyelik?.Rol == "Kurucu")
+                                    {
+                                        <div style="display:flex; gap:6px; margin-top:8px; align-items:center;">
+                                            <input type="url" class="kx-input" style="flex:1; min-width:0; margin-bottom:0; padding:8px 10px; font-size:12.5px;"
+                                                   placeholder="https://sosyalhalisaha.com/mac-detay/..."
+                                                   value="@VideoLinkGetir(mac.Id)"
+                                                   @onchange="(e) => VideoLinkAyarla(mac.Id, e.Value?.ToString())" />
+                                            <button type="button" class="kx-btn-small" style="white-space:nowrap;" @onclick="() => VideoLinkKaydet(mac.Id)">Kaydet</button>
+                                            <button type="button" class="kx-subtle-link-btn" @onclick="() => videoDuzenleMacId = null">✕</button>
+                                        </div>
+                                    }
+                                }
+                                else if (aktifUyelik?.Rol == "Kurucu")
+                                {
+                                    <div style="font-size:11.5px; font-weight:700; color:#7dd3fc; margin-bottom:6px;">
+                                        📺 Maç Videosu (Sadece Kurucu ekler)
+                                    </div>
+                                    <div style="display:flex; gap:6px; align-items:center;">
+                                        <input type="url" class="kx-input" style="flex:1; min-width:0; margin-bottom:0; padding:8px 10px; font-size:12.5px;"
+                                               placeholder="Sosyal Halı Saha linkini yapıştır..."
+                                               value="@VideoLinkGetir(mac.Id)"
+                                               @onchange="(e) => VideoLinkAyarla(mac.Id, e.Value?.ToString())" />
+                                        <button type="button" class="kx-btn-small" style="white-space:nowrap;" @onclick="() => VideoLinkKaydet(mac.Id)">
+                                            💾 Kaydet
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="kx-video-empty">
+                                        📺 Maç videosu daha yüklenmemiş.
+                                    </div>
+                                }
+                            </div>
+
                             @if (aktifUyelik != null)
                             {
                                 if (!benMactaOynadimMi)
@@ -1311,6 +1373,7 @@
                                 var tamamlayanlar = new List<string>();
                                 var eksikOlanlar = new List<(string Ad, string Not)>();
                                 var hicVermeyenler = new List<string>();
+                                var eksikKullaniciIdler = new List<string>();
 
                                 foreach (var oy in oynayanUyeler)
                                 {
@@ -1328,6 +1391,8 @@
                                     else if (!kendiMotm && verilenPuanSayi == 0)
                                     {
                                         hicVermeyenler.Add(ad);
+                                        if (!string.IsNullOrEmpty(oy.GrupUyesi?.KullaniciId))
+                                            eksikKullaniciIdler.Add(oy.GrupUyesi!.KullaniciId);
                                     }
                                     else
                                     {
@@ -1339,6 +1404,8 @@
                                             _ => ""
                                         };
                                         eksikOlanlar.Add((ad, not));
+                                        if (!string.IsNullOrEmpty(oy.GrupUyesi?.KullaniciId))
+                                            eksikKullaniciIdler.Add(oy.GrupUyesi!.KullaniciId);
                                     }
                                 }
 
@@ -1390,10 +1457,19 @@
 
                                     @if (eksikOlanlar.Any() || hicVermeyenler.Any())
                                     {
-                                        <button type="button" class="kx-wa-share-btn" style="width:100%; margin-top:8px;"
-                                                @onclick="() => WhatsAppMacEksikOyHatirlatKopyala(mac, eksikHatirlatmaListesi, hicVermeyenler)">
-                                            📢 Oy Vermeyenlere WhatsApp Hatırlatma
-                                        </button>
+                                        <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+                                            <button type="button" class="kx-wa-share-btn" style="width:100%;"
+                                                    @onclick="() => WhatsAppMacEksikOyHatirlatKopyala(mac, eksikHatirlatmaListesi, hicVermeyenler)">
+                                                📢 Oy Vermeyenlere WhatsApp Hatırlatma
+                                            </button>
+                                            @if (eksikKullaniciIdler.Any() && (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan"))
+                                            {
+                                                <button type="button" class="kx-push-btn primary" style="width:100%;"
+                                                        @onclick="() => OylamaBildirimHatirlat(mac, eksikKullaniciIdler)">
+                                                    🔔 Oy Vermeyenlere Bildirim Gönder (@eksikKullaniciIdler.Count)
+                                                </button>
+                                            }
+                                        </div>
                                     }
                                 </div>
                             }
@@ -1607,10 +1683,19 @@
                         </div>
                         @if (aktifUyelik != null)
                         {
-                            <button type="button" @onclick="() => WhatsAppOyHatirlatmaKopyala(anaBaslik, oyVermeyenler)"
-                                    style="width:100%; padding:7px; border-radius:10px; border:1px solid #fbbf24; background:rgba(245,158,11,0.16); color:#fde68a; font-size:12px; font-weight:700; cursor:pointer;">
-                                📢 WhatsApp'tan Oy Hatırlatması Kopyala
-                            </button>
+                            <div style="display:flex; flex-direction:column; gap:6px;">
+                                <button type="button" @onclick="() => WhatsAppOyHatirlatmaKopyala(anaBaslik, oyVermeyenler)"
+                                        style="width:100%; padding:7px; border-radius:10px; border:1px solid #fbbf24; background:rgba(245,158,11,0.16); color:#fde68a; font-size:12px; font-weight:700; cursor:pointer;">
+                                    📢 WhatsApp'tan Oy Hatırlatması Kopyala
+                                </button>
+                                @if (aktifUyelik.Rol == "Kurucu" || aktifUyelik.Rol == "Kaptan")
+                                {
+                                    <button type="button" class="kx-push-btn primary" style="width:100%; padding:7px; font-size:12px;"
+                                            @onclick="() => AnketBildirimHatirlat(anaBaslik, oyVermeyenler)">
+                                        🔔 Oy Vermeyenlere Bildirim Gönder
+                                    </button>
+                                }
+                            </div>
                         }
                     </div>
                 }
@@ -1739,7 +1824,90 @@
 
     private Dictionary<int, int> skorATaslak = new();
     private Dictionary<int, int> skorBTaslak = new();
+    private Dictionary<int, string> videoLinkTaslak = new();
+    private int? videoDuzenleMacId = null;
     private string bilgiMesaji = "";
+
+    private string VideoLinkGetir(int macId) => videoLinkTaslak.TryGetValue(macId, out var v) ? v : "";
+    private void VideoLinkAyarla(int macId, string? deger) => videoLinkTaslak[macId] = deger ?? "";
+
+    private void VideoDuzenleAcKapat(Mac mac)
+    {
+        if (aktifUyelik?.Rol != "Kurucu") return;
+        if (videoDuzenleMacId == mac.Id)
+        {
+            videoDuzenleMacId = null;
+            return;
+        }
+        videoLinkTaslak[mac.Id] = mac.VideoUrl ?? "";
+        videoDuzenleMacId = mac.Id;
+    }
+
+    private async Task VideoLinkKaydet(int macId)
+    {
+        if (aktifUyelik?.Rol != "Kurucu") return;
+
+        var ham = VideoLinkGetir(macId).Trim();
+        if (string.IsNullOrWhiteSpace(ham))
+        {
+            bilgiMesaji = "Lütfen geçerli bir maç video linki yapıştır.";
+            return;
+        }
+
+        if (!ham.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            && !ham.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            ham = "https://" + ham;
+        }
+
+        if (!Uri.TryCreate(ham, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            || ham.Length > 500)
+        {
+            bilgiMesaji = "Geçerli bir web bağlantısı (https://...) girmelisin.";
+            return;
+        }
+
+        var mac = await Db.Maclar.FindAsync(macId);
+        if (mac == null) return;
+
+        var ilkKezEklendi = string.IsNullOrWhiteSpace(mac.VideoUrl);
+        mac.VideoUrl = uri.AbsoluteUri;
+        await Db.SaveChangesAsync();
+
+        videoDuzenleMacId = null;
+        videoLinkTaslak[macId] = uri.AbsoluteUri;
+        bilgiMesaji = "📺 Maç video linki kaydedildi!";
+
+        if (ilkKezEklendi)
+        {
+            _ = WebPush.GrubaGonderAsync(
+                mac.GrupId,
+                "📺 Maç Videosu Yüklendi!",
+                $"{mac.SahaAdi} ({mac.SkorA ?? 0} - {mac.SkorB ?? 0}) — Tıkla ve maçı izle!",
+                "/maclar",
+                haricKullaniciId: aktifUyelik.KullaniciId,
+                tag: $"kadrox-video-{mac.Id}");
+        }
+
+        await VerileriYukle();
+    }
+
+    private async Task VideoLinkSil(int macId)
+    {
+        if (aktifUyelik?.Rol != "Kurucu") return;
+
+        var mac = await Db.Maclar.FindAsync(macId);
+        if (mac == null) return;
+
+        mac.VideoUrl = null;
+        await Db.SaveChangesAsync();
+
+        videoLinkTaslak.Remove(macId);
+        videoDuzenleMacId = null;
+        bilgiMesaji = "Maç video linki kaldırıldı.";
+        await VerileriYukle();
+    }
 
     private int SkorAGetir(int macId) => skorATaslak.TryGetValue(macId, out var v) ? v : 0;
     private int SkorBGetir(int macId) => skorBTaslak.TryGetValue(macId, out var v) ? v : 0;
@@ -2364,15 +2532,28 @@
         if (aktifGrup == null || string.IsNullOrWhiteSpace(sahaAdi)) return;
 
         var secilenTarih = TarihKeyCoz(macTarihiStr, DateTime.Today.AddDays(1));
+        var yeniSaha = sahaAdi.Trim();
+        var yeniTarih = DateTime.SpecifyKind(secilenTarih.Date.AddHours(macBaslangicSaat), DateTimeKind.Utc);
+        var grupId = aktifGrup.Id;
+        var olusturanId = aktifUyelik?.KullaniciId;
+
         Db.Maclar.Add(new Mac
         {
-            GrupId = aktifGrup.Id,
-            SahaAdi = sahaAdi.Trim(),
-            Tarih = DateTime.SpecifyKind(secilenTarih.Date.AddHours(macBaslangicSaat), DateTimeKind.Utc),
+            GrupId = grupId,
+            SahaAdi = yeniSaha,
+            Tarih = yeniTarih,
             Durum = "Planlandi",
             Kontenjan = macKontenjan
         });
         await Db.SaveChangesAsync();
+
+        _ = WebPush.GrubaGonderAsync(
+            grupId,
+            "⚽ Yeni Maç Planlandı!",
+            $"{yeniSaha} • {yeniTarih.ToString("dd MMM ddd", TrCulture)} {SaatAraligi(yeniTarih)} — Hemen işaretle!",
+            "/maclar",
+            haricKullaniciId: olusturanId,
+            tag: "kadrox-yeni-mac");
 
         sahaAdi = "";
         yeniMacAcik = false;
@@ -2459,10 +2640,12 @@
             }
 
             string? yukselenAd = null;
+            string? yukselenKullaniciId = null;
             if (asildeydi && oncekiSirali.Count > kontenjan)
             {
                 var yedek1 = oncekiSirali[kontenjan];
                 yukselenAd = yedek1.GrupUyesi?.GorunenAd ?? yedek1.MisafirAdi ?? "Yedek 1";
+                yukselenKullaniciId = yedek1.GrupUyesi?.KullaniciId;
                 if (!string.IsNullOrEmpty(ayrilanTakim))
                 {
                     yedek1.Takim = ayrilanTakim;
@@ -2472,6 +2655,15 @@
             }
 
             await Db.SaveChangesAsync();
+            if (!string.IsNullOrEmpty(yukselenKullaniciId) && aktifGrup != null)
+            {
+                _ = WebPush.KullanicilaraGonderAsync(
+                    new[] { yukselenKullaniciId },
+                    "🎉 Kadroya Girdin!",
+                    $"{mac.SahaAdi} maçında yedekten asıl kadroya yükseldin!",
+                    "/maclar",
+                    $"kadrox-yedek-{mac.Id}");
+            }
             bilgiMesaji = !string.IsNullOrEmpty(yukselenAd)
                 ? $"Durumun '{cevap}' olarak güncellendi. Yedek 1 ({yukselenAd}) otomatik olarak kadroya alındı!"
                 : $"Durumun '{cevap}' olarak güncellendi.";
@@ -2584,6 +2776,7 @@
             .FirstOrDefaultAsync(m => m.Id == kayit.MacId);
 
         string? yukselenAd = null;
+        string? yukselenKullaniciId = null;
         if (mac != null && kayit.Cevap == "Geliyor")
         {
             if (mac.Durum == "Oynandi" && kayit.Gol > 0)
@@ -2601,6 +2794,7 @@
             {
                 var yedek1 = sirali[kontenjan];
                 yukselenAd = yedek1.GrupUyesi?.GorunenAd ?? yedek1.MisafirAdi ?? "Yedek 1";
+                yukselenKullaniciId = yedek1.GrupUyesi?.KullaniciId;
                 if (!string.IsNullOrEmpty(kayit.Takim))
                 {
                     yedek1.Takim = kayit.Takim;
@@ -2612,6 +2806,15 @@
 
         Db.MacKatilimlari.Remove(kayit);
         await Db.SaveChangesAsync();
+        if (!string.IsNullOrEmpty(yukselenKullaniciId) && mac != null)
+        {
+            _ = WebPush.KullanicilaraGonderAsync(
+                new[] { yukselenKullaniciId },
+                "🎉 Kadroya Girdin!",
+                $"{mac.SahaAdi} maçında yedekten asıl kadroya yükseldin!",
+                "/maclar",
+                $"kadrox-yedek-{mac.Id}");
+        }
         bilgiMesaji = !string.IsNullOrEmpty(yukselenAd)
             ? $"Oyuncu kadrodan çıkarıldı. Yedek 1 ({yukselenAd}) otomatik olarak kadroya alındı!"
             : "Oyuncu kadrodan çıkarıldı.";
@@ -3063,14 +3266,40 @@
 
     private async Task SkorKaydet(int macId)
     {
-        var mac = await Db.Maclar.FindAsync(macId);
+        var mac = await Db.Maclar
+            .Include(m => m.Katilimlar)
+                .ThenInclude(k => k.GrupUyesi)
+            .FirstOrDefaultAsync(m => m.Id == macId);
         if (mac == null) return;
 
+        var yeniBitti = mac.Durum != "Oynandi";
         mac.SkorA = SkorAGetir(macId);
         mac.SkorB = SkorBGetir(macId);
         mac.Durum = "Oynandi";
 
         await Db.SaveChangesAsync();
+
+        if (yeniBitti)
+        {
+            var oynayanKullanicilar = MactaOynayanlar(mac)
+                .Select(k => k.GrupUyesi?.KullaniciId)
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Select(id => id!)
+                .Distinct()
+                .ToList();
+
+            if (oynayanKullanicilar.Any())
+            {
+                _ = WebPush.GrubaGonderAsync(
+                    mac.GrupId,
+                    "⭐ Maç Bitti — Oylama Açıldı!",
+                    $"{mac.SahaAdi} ({mac.SkorA} - {mac.SkorB}) • Maçın Oyuncusunu ve puanlarını ver!",
+                    $"/maclar?oyla={mac.Id}&panel=motm",
+                    sadeceKullaniciIdler: oynayanKullanicilar,
+                    tag: $"kadrox-oyla-{mac.Id}");
+            }
+        }
+
         skorDuzenleMacIdler.Remove(macId);
         bilgiMesaji = "Maç skoru kaydedildi! Artık oyuncular birbirine puan verebilir.";
         await VerileriYukle();
@@ -3117,6 +3346,14 @@
         }
         anket.SahaAdi = $"{baslik}||{string.Join(";", eslesmeler)}";
         await Db.SaveChangesAsync();
+
+        _ = WebPush.GrubaGonderAsync(
+            aktifGrup.Id,
+            "📊 Yeni Saha & Saat Anketi!",
+            $"{baslik} — Uygun olduğun saatlere hemen oy ver!",
+            "/maclar?sekme=anket",
+            haricKullaniciId: aktifUyelik?.KullaniciId,
+            tag: $"kadrox-anket-{anket.Id}");
 
         anketBaslik = "";
         yeniAnketAcik = false;
@@ -3174,9 +3411,51 @@
             dbAnket.Kapandi = true;
         await Db.SaveChangesAsync();
 
+        _ = WebPush.GrubaGonderAsync(
+            aktifGrup.Id,
+            "⚽ Anket Sonucu — Maç Oluşturuldu!",
+            $"{secilenSaha} • {secilen.OnerilenTarih.ToString("dd MMM ddd", TrCulture)} {SaatAraligi(secilen.OnerilenTarih)}",
+            "/maclar",
+            haricKullaniciId: aktifUyelik?.KullaniciId,
+            tag: "kadrox-yeni-mac");
+
         aktifSekme = "maclar";
         bilgiMesaji = $"{secilenSaha} maçı oluşturuldu!";
         await VerileriYukle();
         Oturum.BildirimleriYenile();
+    }
+
+    private async Task OylamaBildirimHatirlat(Mac mac, List<string> kullaniciIdler)
+    {
+        if (aktifGrup == null || !kullaniciIdler.Any()) return;
+        var (gonderilen, hedef) = await WebPush.GrubaGonderAsync(
+            aktifGrup.Id,
+            "🔔 Oylama Bekliyor!",
+            $"{mac.SahaAdi} ({mac.SkorA ?? 0} - {mac.SkorB ?? 0}) için oylamanı tamamla!",
+            $"/maclar?oyla={mac.Id}&panel=motm",
+            sadeceKullaniciIdler: kullaniciIdler,
+            tag: $"kadrox-oyla-hatirlat-{mac.Id}");
+        bilgiMesaji = hedef == 0
+            ? "Bu oyuncuların henüz bildirimleri açık değil. WhatsApp hatırlatmasını kullanabilirsin."
+            : $"🔔 Bildirim gönderildi! ({gonderilen}/{hedef} cihaz)";
+    }
+
+    private async Task AnketBildirimHatirlat(string baslik, List<GrupUyesi> oyVermeyenler)
+    {
+        if (aktifGrup == null) return;
+        var idler = oyVermeyenler
+            .Select(u => u.KullaniciId)
+            .Where(id => !string.IsNullOrEmpty(id))
+            .ToList();
+        var (gonderilen, hedef) = await WebPush.GrubaGonderAsync(
+            aktifGrup.Id,
+            "📊 Ankete Oyunu Ver!",
+            $"{baslik} — Henüz oy vermedin, kadro dolmadan seç!",
+            "/maclar?sekme=anket",
+            sadeceKullaniciIdler: idler,
+            tag: "kadrox-anket-hatirlat");
+        bilgiMesaji = hedef == 0
+            ? "Bu üyelerin henüz bildirimleri açık değil. WhatsApp hatırlatmasını kullanabilirsin."
+            : $"🔔 Bildirim gönderildi! ({gonderilen}/{hedef} cihaz)";
     }
 }

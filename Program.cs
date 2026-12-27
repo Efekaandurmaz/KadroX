@@ -52,6 +52,7 @@ builder.Services.AddScoped<OturumService>();
 builder.Services.AddScoped<GrupYonetimService>();
 builder.Services.AddSingleton<DogrulamaKoduService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddSingleton<WebPushService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -80,6 +81,8 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw(@"
             IF OBJECT_ID(N'[Maclar]', N'U') IS NOT NULL AND COL_LENGTH(N'Maclar', N'Kontenjan') IS NULL
                 ALTER TABLE [Maclar] ADD [Kontenjan] int NOT NULL CONSTRAINT [DF_Maclar_Kontenjan] DEFAULT 14;
+            IF OBJECT_ID(N'[Maclar]', N'U') IS NOT NULL AND COL_LENGTH(N'Maclar', N'VideoUrl') IS NULL
+                ALTER TABLE [Maclar] ADD [VideoUrl] nvarchar(500) NULL;
             IF OBJECT_ID(N'[MacKatilimlari]', N'U') IS NOT NULL
             BEGIN
                 IF COL_LENGTH(N'MacKatilimlari', N'SahaX') IS NULL
@@ -92,7 +95,25 @@ using (var scope = app.Services.CreateScope())
                     ALTER TABLE [MacKatilimlari] ADD [MisafirMevki] nvarchar(50) NULL;
             END
             IF OBJECT_ID(N'[ZamanAnketleri]', N'U') IS NOT NULL AND COL_LENGTH(N'ZamanAnketleri', N'OlusturanUyeId') IS NULL
-                ALTER TABLE [ZamanAnketleri] ADD [OlusturanUyeId] int NULL;");
+                ALTER TABLE [ZamanAnketleri] ADD [OlusturanUyeId] int NULL;
+            IF OBJECT_ID(N'[UygulamaAyarlari]', N'U') IS NULL
+                CREATE TABLE [UygulamaAyarlari] (
+                    [Anahtar] nvarchar(100) NOT NULL PRIMARY KEY,
+                    [Deger] nvarchar(2000) NOT NULL
+                );
+            IF OBJECT_ID(N'[PushAbonelikleri]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [PushAbonelikleri] (
+                    [Id] int NOT NULL IDENTITY(1,1) PRIMARY KEY,
+                    [KullaniciId] nvarchar(450) NOT NULL,
+                    [Endpoint] nvarchar(1000) NOT NULL,
+                    [P256dh] nvarchar(256) NOT NULL,
+                    [Auth] nvarchar(128) NOT NULL,
+                    [OlusturmaTarihi] datetime2 NOT NULL,
+                    [SonGuncellemeTarihi] datetime2 NOT NULL
+                );
+                CREATE INDEX [IX_PushAbonelikleri_KullaniciId] ON [PushAbonelikleri] ([KullaniciId]);
+            END");
     }
     catch (Exception ex)
     {

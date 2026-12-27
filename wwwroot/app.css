@@ -3714,6 +3714,163 @@ select.kx-input option {
     margin-top: 2px;
 }
 
+/* ===== PWA Push Notification UI ===== */
+.kx-push-prompt-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 12px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(8, 44, 24, 0.92), rgba(6, 30, 44, 0.92));
+    border: 1px solid rgba(16, 232, 86, 0.45);
+}
+
+.kx-push-prompt-card.ios {
+    background: rgba(15, 23, 42, 0.85);
+    border-color: rgba(56, 189, 248, 0.4);
+}
+
+.kx-push-card {
+    border-color: rgba(16, 232, 86, 0.3);
+}
+
+.kx-push-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.kx-push-status-pill.on {
+    background: rgba(16, 232, 86, 0.16);
+    border: 1px solid rgba(16, 232, 86, 0.5);
+    color: #86efac;
+}
+
+.kx-push-status-pill.off {
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #cbd5e1;
+}
+
+.kx-push-status-pill.warn {
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+}
+
+.kx-push-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    font-family: inherit;
+    padding: 9px 12px;
+    border-radius: 11px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.kx-push-btn:active {
+    transform: scale(0.97);
+}
+
+.kx-push-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.kx-push-btn.sm {
+    padding: 7px 12px;
+    font-size: 12px;
+}
+
+.kx-push-btn.primary {
+    background: rgba(16, 232, 86, 0.18);
+    border-color: rgba(16, 232, 86, 0.65);
+    color: #86efac;
+}
+
+.kx-push-btn.test {
+    flex: 1;
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.55);
+    color: #7dd3fc;
+}
+
+.kx-push-btn.danger {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+}
+
+/* ===== Match Video Link (Sosyal Hali Saha) ===== */
+.kx-video-pill-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    margin-left: 5px;
+    border-radius: 99px;
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #7dd3fc;
+    font-size: 10px;
+    font-weight: 800;
+    vertical-align: middle;
+}
+
+.kx-video-box {
+    margin-bottom: 10px;
+    padding: 10px;
+    border-radius: 12px;
+    background: rgba(6, 26, 40, 0.55);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.kx-video-watch-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.kx-video-watch-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(16, 232, 86, 0.2));
+    border: 1px solid rgba(56, 189, 248, 0.72);
+    color: #e0f2fe;
+    font-size: 12.5px;
+    font-weight: 800;
+    text-decoration: none;
+    text-align: center;
+    transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.kx-video-watch-btn:active {
+    transform: scale(0.98);
+}
+
+.kx-video-empty {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px dashed rgba(148, 163, 184, 0.3);
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
 /* ===== Position-Grouped Squad Rows (KL -> DF -> OS -> FV) ===== */
 .kx-pos-groups {
     display: flex;

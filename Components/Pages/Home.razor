@@ -27,47 +27,18 @@
     @if (introGoster || !Oturum.OturumKontrolEdildi)
     {
         <div class="kx-splash-overlay @(introCarpiyor ? "impact" : "")" role="status" aria-live="polite">
-            <div class="kx-impact-flash" aria-hidden="true"></div>
+            <div class="kx-impact-bloom" aria-hidden="true"></div>
             <div class="kx-impact-ring" aria-hidden="true"></div>
             <div class="kx-impact-ring r2" aria-hidden="true"></div>
-            <svg class="kx-impact-cracks" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                <g stroke="rgba(226,255,236,0.75)" stroke-width="2.2" stroke-linecap="round" fill="none">
-                    <path d="M200 200 L166 138 L152 104 L132 72" />
-                    <path d="M166 138 L138 148" />
-                    <path d="M200 200 L248 142 L268 98 L294 76" />
-                    <path d="M248 142 L276 154" />
-                    <path d="M200 200 L274 206 L318 192 L356 204" />
-                    <path d="M274 206 L296 234" />
-                    <path d="M200 200 L236 266 L252 310 L278 338" />
-                    <path d="M200 200 L156 262 L132 308 L104 334" />
-                    <path d="M156 262 L126 254" />
-                    <path d="M200 200 L124 196 L78 210 L44 194" />
-                </g>
-            </svg>
 
             <div class="kx-splash-stage">
-                <div class="kx-splash-logo-wrap">
-                    <img src="images/logo.png?v=4" alt="KadroX" class="kx-splash-logo" />
-                </div>
-                <div class="kx-splash-ball-wrap" aria-hidden="true">
-                    <svg class="kx-splash-ball-svg" viewBox="0 0 100 100">
-                        <defs>
-                            <radialGradient id="kxBallShade" cx="35%" cy="32%" r="65%">
-                                <stop offset="0%" stop-color="#ffffff" />
-                                <stop offset="70%" stop-color="#e2e8f0" />
-                                <stop offset="100%" stop-color="#94a3b8" />
-                            </radialGradient>
-                        </defs>
-                        <circle cx="50" cy="50" r="46" fill="url(#kxBallShade)" stroke="#0f172a" stroke-width="3" />
-                        <polygon points="50,30 67,42 60,62 40,62 33,42" fill="#0f172a" />
-                        <path d="M50 30 L50 8 M67 42 L88 33 M60 62 L75 84 M40 62 L25 84 M33 42 L12 33" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round" />
-                        <polygon points="50,4 61,11 56,16 44,16 39,11" fill="#0f172a" />
-                        <polygon points="88,26 95,40 87,44 82,35" fill="#0f172a" />
-                        <polygon points="12,26 5,40 13,44 18,35" fill="#0f172a" />
-                        <polygon points="73,88 61,94 60,84 71,79" fill="#0f172a" />
-                        <polygon points="27,88 39,94 40,84 29,79" fill="#0f172a" />
-                        <circle cx="34" cy="28" r="7" fill="rgba(255,255,255,0.45)" />
-                    </svg>
+                <div class="kx-splash-logo-scene">
+                    <img src="images/logo-base.png?v=1" alt="KadroX" class="kx-splash-logo-base" />
+                    <span class="kx-splash-ball-anchor" aria-hidden="true">
+                        <span class="kx-splash-ball-path">
+                            <img src="images/logo-ball.png?v=1" alt="" class="kx-splash-ball-img" />
+                        </span>
+                    </span>
                 </div>
                 <div class="kx-splash-title">Kadro<span class="kx-neon-x">X</span></div>
                 <div class="kx-splash-bar"><span class="kx-splash-bar-fill"></span></div>
@@ -463,7 +434,7 @@
                 introCarpiyor = true;
                 StateHasChanged();
 
-                await Task.Delay(720);
+                await Task.Delay(840);
                 if (disposed) return;
             }
             finally

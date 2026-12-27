@@ -1,20 +1,28 @@
 @namespace KadroX.Components.Shared
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 
 @{
     var yuvarlakReyting = Math.Round(OrtalamaReyting, 1);
-    var kartSeviyesi = OySayisi == 0
-        ? "tier-neon"
-        : yuvarlakReyting >= 8.5
-            ? "tier-gold"
-            : yuvarlakReyting >= 7.0
-                ? "tier-neon"
-                : "tier-silver";
+    var (kartSeviyesi, kartEtiket) = KupaSayisi >= 1
+        ? ("tier-icon", "🏛️ İKON")
+        : SonMactaMotm
+            ? ("tier-totw", "⚡ TOTW")
+            : OySayisi > 0 && yuvarlakReyting >= 8.2
+                ? ("tier-gold", "🥇 ALTIN")
+                : OySayisi > 0 && yuvarlakReyting >= 7.0
+                    ? ("tier-neon", "🟢 NEON")
+                    : ("tier-silver", "🥈 GÜMÜŞ");
 
     var golOrt = ToplamMac > 0 ? ((double)ToplamGol / ToplamMac).ToString("0.0") : "0.0";
+    var sonucluMac = GalibiyetSayisi + MaglubiyetSayisi;
+    var kazanmaPct = sonucluMac > 0 ? (int)Math.Round((double)GalibiyetSayisi * 100.0 / sonucluMac) : 0;
     var rolIkon = Rol == "Kurucu" ? "👑" : (Rol == "Kaptan" ? "⭐" : "🛡️");
 
     var (bgTop, bgMid, bgBot, strokeStart, strokeEnd, rayColor) = kartSeviyesi switch
     {
+        "tier-icon" => ("#36194a", "#191026", "#07090e", "#fde68a", "#c084fc", "rgba(216,180,254,0.28)"),
+        "tier-totw" => ("#171b22", "#0b1414", "#040806", "#facc15", "#10e856", "rgba(250,204,21,0.24)"),
         "tier-gold" => ("#33280a", "#14190a", "#041209", "#fde047", "#ca8a04", "rgba(251,191,36,0.2)"),
         "tier-silver" => ("#1f2d36", "#0b1a18", "#04100b", "#cbd5e1", "#64748b", "rgba(203,213,225,0.14)"),
         _ => ("#0c3b20", "#052212", "#020e07", "#4ade80", "#10e856", "rgba(16,232,86,0.18)")
@@ -25,70 +33,109 @@
     var kisaAd = KisaAd(Ad);
 }
 
-<div class="kx-card kx-profile-hero">
-    <div class="kx-fifa-mini-shield @kartSeviyesi">
-        <svg class="kx-fifa-shield-svg" viewBox="0 0 320 430" preserveAspectRatio="none" aria-hidden="true">
-            <defs>
-                <clipPath id="kx-clip-@uid">
-                    <path d="@shieldPath" />
-                </clipPath>
-                <linearGradient id="kx-bg-@uid" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stop-color="@bgTop" />
-                    <stop offset="52%" stop-color="@bgMid" />
-                    <stop offset="100%" stop-color="@bgBot" />
-                </linearGradient>
-                <linearGradient id="kx-stroke-@uid" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="@strokeStart" />
-                    <stop offset="55%" stop-color="@strokeEnd" />
-                    <stop offset="100%" stop-color="@strokeStart" />
-                </linearGradient>
-                <linearGradient id="kx-shimmer-@uid" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="rgba(255,255,255,0)" />
-                    <stop offset="45%" stop-color="rgba(255,255,255,0.16)" />
-                    <stop offset="52%" stop-color="rgba(255,255,255,0.28)" />
-                    <stop offset="60%" stop-color="rgba(255,255,255,0.12)" />
-                    <stop offset="100%" stop-color="rgba(255,255,255,0)" />
-                </linearGradient>
-                <radialGradient id="kx-glow-@uid" cx="55%" cy="32%" r="55%">
-                    <stop offset="0%" stop-color="@rayColor" />
-                    <stop offset="100%" stop-color="rgba(0,0,0,0)" />
-                </radialGradient>
-            </defs>
+<div class="kx-card kx-profile-hero @kartSeviyesi">
+    <div @ref="kartRef"
+         class="kx-fifa-3d-scene"
+         data-no-swipe="true"
+         role="button"
+         tabindex="0"
+         title="Kartı çevirmek için dokun"
+         @onclick="() => tersDondu = !tersDondu">
+        <div class="kx-fifa-3d-flipper @(tersDondu ? "flipped" : "")">
+            <!-- FRONT FACE -->
+            <div class="kx-fifa-mini-shield kx-fifa-face-front @kartSeviyesi">
+                <svg class="kx-fifa-shield-svg" viewBox="0 0 320 430" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                        <clipPath id="kx-clip-@uid">
+                            <path d="@shieldPath" />
+                        </clipPath>
+                        <linearGradient id="kx-bg-@uid" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="@bgTop" />
+                            <stop offset="52%" stop-color="@bgMid" />
+                            <stop offset="100%" stop-color="@bgBot" />
+                        </linearGradient>
+                        <linearGradient id="kx-stroke-@uid" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="@strokeStart" />
+                            <stop offset="55%" stop-color="@strokeEnd" />
+                            <stop offset="100%" stop-color="@strokeStart" />
+                        </linearGradient>
+                        <linearGradient id="kx-shimmer-@uid" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="rgba(255,255,255,0)" />
+                            <stop offset="45%" stop-color="rgba(255,255,255,0.16)" />
+                            <stop offset="52%" stop-color="rgba(255,255,255,0.32)" />
+                            <stop offset="60%" stop-color="rgba(255,255,255,0.12)" />
+                            <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+                        </linearGradient>
+                        <radialGradient id="kx-glow-@uid" cx="55%" cy="32%" r="55%">
+                            <stop offset="0%" stop-color="@rayColor" />
+                            <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+                        </radialGradient>
+                    </defs>
 
-            <path d="@shieldPath" fill="url(#kx-bg-@uid)" />
+                    <path d="@shieldPath" fill="url(#kx-bg-@uid)" />
 
-            <g clip-path="url(#kx-clip-@uid)">
-                <ellipse cx="168" cy="135" rx="140" ry="120" fill="url(#kx-glow-@uid)" />
+                    <g clip-path="url(#kx-clip-@uid)">
+                        <ellipse cx="168" cy="135" rx="140" ry="120" fill="url(#kx-glow-@uid)" />
 
-                <path d="M 10,275 Q 145,190 192,8 L 210,8 Q 158,200 10,288 Z" fill="@rayColor" opacity="0.52" />
-                <path d="M 10,288 Q 168,205 240,12 L 254,14 Q 184,212 10,298 Z" fill="@rayColor" opacity="0.34" />
-                <path d="M 48,300 Q 202,216 286,28 L 298,38 Q 214,224 76,300 Z" fill="@rayColor" opacity="0.26" />
-                <path d="M 118,300 Q 232,232 314,98 L 314,120 Q 240,240 144,300 Z" fill="@rayColor" opacity="0.2" />
+                        <path d="M 10,275 Q 145,190 192,8 L 210,8 Q 158,200 10,288 Z" fill="@rayColor" opacity="0.56" />
+                        <path d="M 10,288 Q 168,205 240,12 L 254,14 Q 184,212 10,298 Z" fill="@rayColor" opacity="0.38" />
+                        <path d="M 48,300 Q 202,216 286,28 L 298,38 Q 214,224 76,300 Z" fill="@rayColor" opacity="0.28" />
+                        <path d="M 118,300 Q 232,232 314,98 L 314,120 Q 240,240 144,300 Z" fill="@rayColor" opacity="0.22" />
 
-                <line x1="22" y1="296" x2="298" y2="296" stroke="@strokeStart" stroke-width="1.6" opacity="0.36" />
+                        <line x1="22" y1="296" x2="298" y2="296" stroke="@strokeStart" stroke-width="1.6" opacity="0.36" />
 
-                <rect class="kx-fifa-shimmer-beam" x="-160" y="-60" width="120" height="560" fill="url(#kx-shimmer-@uid)" />
-            </g>
+                        <rect class="kx-fifa-shimmer-beam" x="-160" y="-60" width="120" height="560" fill="url(#kx-shimmer-@uid)" />
+                    </g>
 
-            <path d="@innerPath" fill="none" stroke="@strokeStart" stroke-width="1.3" opacity="0.26" />
-            <path d="@shieldPath" fill="none" stroke="url(#kx-stroke-@uid)" stroke-width="4.5" />
-        </svg>
+                    <path d="@innerPath" fill="none" stroke="@strokeStart" stroke-width="1.3" opacity="0.28" />
+                    <path d="@shieldPath" fill="none" stroke="url(#kx-stroke-@uid)" stroke-width="4.5" />
+                </svg>
 
-        <div class="kx-fifa-mini-content">
-            <div class="kx-mini-top">
-                <div class="kx-mini-ovr-col">
-                    <span class="kx-mini-ovr">@(OySayisi > 0 ? OrtalamaReyting.ToString("0.0") : "—")</span>
-                    <span class="kx-mini-pos">@MevkiKisa</span>
-                    <span class="kx-mini-role" title="@Rol">@rolIkon</span>
+                <div class="kx-fifa-holo" aria-hidden="true"></div>
+
+                <div class="kx-fifa-mini-content">
+                    <div class="kx-mini-top">
+                        <div class="kx-mini-ovr-col">
+                            <span class="kx-mini-ovr">@(OySayisi > 0 ? OrtalamaReyting.ToString("0.0") : "—")</span>
+                            <span class="kx-mini-pos">@MevkiKisa</span>
+                            <span class="kx-mini-role" title="@Rol">@rolIkon</span>
+                        </div>
+                        <div class="kx-mini-avatar">@BasHarfler(Ad)</div>
+                    </div>
+                    <div class="kx-mini-name">@kisaAd</div>
                 </div>
-                <div class="kx-mini-avatar">@BasHarfler(Ad)</div>
             </div>
-            <div class="kx-mini-name">@kisaAd</div>
+
+            <!-- BACK FACE -->
+            <div class="kx-fifa-mini-shield kx-fifa-face-back @kartSeviyesi">
+                <svg class="kx-fifa-shield-svg" viewBox="0 0 320 430" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="@shieldPath" fill="url(#kx-bg-@uid)" />
+                    <path d="@innerPath" fill="none" stroke="@strokeStart" stroke-width="1.4" opacity="0.35" />
+                    <path d="@shieldPath" fill="none" stroke="url(#kx-stroke-@uid)" stroke-width="4.5" />
+                </svg>
+                <div class="kx-fifa-back-content">
+                    <span class="kx-back-tier">@kartEtiket</span>
+                    <div class="kx-back-name">@kisaAd</div>
+                    <div class="kx-back-grid">
+                        <div><strong>@(sonucluMac > 0 ? $"%{kazanmaPct}" : "—")</strong><small>GAL.</small></div>
+                        <div><strong>@GalibiyetSayisi-@MaglubiyetSayisi</strong><small>G-M</small></div>
+                        <div><strong>🏆@KupaSayisi</strong><small>KUPA</small></div>
+                        <div><strong>👑@MotmSayisi</strong><small>MOTM</small></div>
+                    </div>
+                    <span class="kx-back-flip-hint">↻ Ön Yüz</span>
+                </div>
+            </div>
         </div>
     </div>
 
     <div class="kx-profile-hero-info">
-        <div class="kx-hero-name">@Ad</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+            <span class="kx-tier-pill @kartSeviyesi">@kartEtiket</span>
+            <button type="button" class="kx-flip-btn" @onclick="() => tersDondu = !tersDondu">
+                ↻ @(tersDondu ? "Ön Yüz" : "3D Çevir")
+            </button>
+        </div>
+        <div class="kx-hero-name" style="margin-top:4px;">@Ad</div>
         <div class="kx-hero-sub">@Mevki • @Rol • @OySayisi oy</div>
 
         <div class="kx-hero-chips">
@@ -96,6 +143,10 @@
             @if (KalecideOynayabilir)
             {
                 <span class="kx-fifa-pill gk">🧤 Kaleci OK</span>
+            }
+            @if (KupaSayisi > 0)
+            {
+                <span class="kx-fifa-pill trophy">🏆 @KupaSayisi Kupa</span>
             }
         </div>
 
@@ -132,8 +183,42 @@
     [Parameter] public int ToplamMac { get; set; }
     [Parameter] public int ToplamGol { get; set; }
     [Parameter] public int MotmSayisi { get; set; }
+    [Parameter] public int KupaSayisi { get; set; }
+    [Parameter] public bool SonMactaMotm { get; set; }
+    [Parameter] public int GalibiyetSayisi { get; set; }
+    [Parameter] public int MaglubiyetSayisi { get; set; }
 
     private readonly string uid = Guid.NewGuid().ToString("N")[..8];
+    private ElementReference kartRef;
+    private bool jsBaglandi = false;
+    private bool tersDondu = false;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !jsBaglandi)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("kadroxCard3d.attach", kartRef);
+                jsBaglandi = true;
+            }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsBaglandi)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("kadroxCard3d.detach", kartRef);
+            }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        }
+    }
 
     private static string KisaAd(string? ad)
     {

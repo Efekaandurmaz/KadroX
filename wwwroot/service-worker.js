@@ -1,9 +1,11 @@
-const CACHE_NAME = 'kadrox-cache-v30';
+const CACHE_NAME = 'kadrox-cache-v31';
 const STATIC_ASSETS = [
     '/app.css',
     '/pitch-drag.js',
     '/nav-gestures.js',
     '/push-client.js',
+    '/card-3d.js',
+    '/trophy-3d.js',
     '/images/logo.png',
     '/images/trophies/sampiyon.png',
     '/images/trophies/gol-krali.png',

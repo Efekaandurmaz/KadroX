@@ -4258,6 +4258,494 @@ select.kx-input option {
     flex-shrink: 0;
 }
 
+/* ===== Evolving FIFA Tiers + 3D Holographic Flip Card ===== */
+.kx-profile-hero.tier-icon {
+    border-color: rgba(216, 180, 254, 0.55);
+    box-shadow: 0 10px 30px rgba(168, 85, 247, 0.2), inset 0 0 28px rgba(251, 191, 36, 0.06);
+}
+
+.kx-profile-hero.tier-totw {
+    border-color: rgba(250, 204, 21, 0.52);
+    box-shadow: 0 10px 28px rgba(250, 204, 21, 0.16);
+}
+
+.kx-fifa-3d-scene {
+    --rx: 0deg;
+    --ry: 0deg;
+    --mx: 50%;
+    --my: 50%;
+    --glare-op: 0;
+    width: 124px;
+    min-width: 124px;
+    height: 168px;
+    perspective: 900px;
+    flex-shrink: 0;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.kx-fifa-3d-flipper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.kx-fifa-3d-scene.tilting .kx-fifa-3d-flipper {
+    transition: transform 0.08s linear;
+}
+
+.kx-fifa-3d-flipper.flipped {
+    transform: rotateX(var(--rx)) rotateY(calc(180deg + var(--ry)));
+}
+
+.kx-fifa-face-front,
+.kx-fifa-face-back {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+.kx-fifa-face-back {
+    transform: rotateY(180deg);
+}
+
+.kx-fifa-mini-shield.tier-icon {
+    filter: drop-shadow(0 8px 22px rgba(192, 132, 252, 0.45));
+}
+
+.kx-fifa-mini-shield.tier-totw {
+    filter: drop-shadow(0 8px 22px rgba(250, 204, 21, 0.42));
+}
+
+.kx-fifa-mini-shield.tier-icon .kx-mini-ovr {
+    color: #fde68a;
+    text-shadow: 0 0 12px rgba(192, 132, 252, 0.75);
+}
+
+.kx-fifa-mini-shield.tier-totw .kx-mini-ovr {
+    color: #facc15;
+    text-shadow: 0 0 12px rgba(16, 232, 86, 0.6);
+}
+
+.kx-fifa-mini-shield.tier-icon .kx-mini-avatar {
+    border-color: #fde68a;
+    box-shadow: 0 0 14px rgba(192, 132, 252, 0.55);
+}
+
+.kx-fifa-mini-shield.tier-totw .kx-mini-avatar {
+    border-color: #facc15;
+    box-shadow: 0 0 14px rgba(16, 232, 86, 0.5);
+}
+
+.kx-fifa-holo {
+    position: absolute;
+    inset: 6px;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: 18px 18px 50% 50% / 14px 14px 28% 28%;
+    background:
+        radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(125deg, rgba(16, 232, 86, 0.14), rgba(56, 189, 248, 0.16), rgba(192, 132, 252, 0.18), rgba(251, 191, 36, 0.16));
+    mix-blend-mode: screen;
+    opacity: var(--glare-op);
+    transition: opacity 0.28s ease;
+}
+
+.kx-fifa-back-content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: 18px 10px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+}
+
+.kx-back-tier {
+    font-size: 9px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    color: #fde68a;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: rgba(2, 10, 5, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.kx-back-name {
+    font-size: 11px;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: 0.3px;
+}
+
+.kx-back-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+}
+
+.kx-back-grid > div {
+    background: rgba(2, 10, 5, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.kx-back-grid strong {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.1;
+}
+
+.kx-back-grid small {
+    font-size: 8px;
+    font-weight: 800;
+    color: #94a3b8;
+}
+
+.kx-back-flip-hint {
+    font-size: 9px;
+    font-weight: 800;
+    color: #86efac;
+}
+
+.kx-tier-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.kx-tier-pill.tier-icon {
+    background: linear-gradient(90deg, rgba(168, 85, 247, 0.28), rgba(251, 191, 36, 0.25));
+    border-color: rgba(253, 230, 138, 0.65);
+    color: #fde68a;
+}
+
+.kx-tier-pill.tier-totw {
+    background: linear-gradient(90deg, rgba(250, 204, 21, 0.22), rgba(16, 232, 86, 0.22));
+    border-color: rgba(250, 204, 21, 0.65);
+    color: #fef08a;
+}
+
+.kx-tier-pill.tier-gold {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: rgba(251, 191, 36, 0.55);
+    color: #fde047;
+}
+
+.kx-tier-pill.tier-neon {
+    background: rgba(16, 232, 86, 0.15);
+    border-color: rgba(16, 232, 86, 0.5);
+    color: #86efac;
+}
+
+.kx-tier-pill.tier-silver {
+    background: rgba(148, 163, 184, 0.16);
+    border-color: rgba(203, 213, 225, 0.45);
+    color: #e2e8f0;
+}
+
+.kx-flip-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    font-family: inherit;
+    padding: 2px 8px;
+    border-radius: 99px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.kx-fifa-pill.trophy {
+    border-color: rgba(251, 191, 36, 0.55);
+    background: rgba(251, 191, 36, 0.16);
+    color: #fde047;
+}
+
+@media (max-width: 370px) {
+    .kx-fifa-3d-scene {
+        width: 112px;
+        min-width: 112px;
+        height: 154px;
+    }
+}
+
+/* ===== 3D Perspective Pitch Mode ===== */
+.kx-pitch-stage {
+    perspective: 900px;
+    -webkit-perspective: 900px;
+    transition: padding 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kx-pitch-stage .kx-pitch {
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
+    transform-origin: 50% 62%;
+}
+
+.kx-goal-3d {
+    display: none;
+}
+
+.kx-pitch-stage.is-3d {
+    padding: 18px 8px 26px;
+}
+
+.kx-pitch-stage.is-3d .kx-pitch {
+    overflow: visible;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+    transform: rotateX(40deg) scale(0.95);
+    box-shadow:
+        0 10px 0 #073317,
+        0 16px 0 #04220f,
+        0 28px 42px rgba(0, 0, 0, 0.65),
+        0 0 28px rgba(16, 232, 86, 0.22);
+}
+
+.kx-pitch-stage.is-3d .kx-pitch-player {
+    transform: translate(-50%, -62%) rotateX(-40deg) translateZ(16px);
+    transform-origin: 50% 70%;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kx-pitch-stage.is-3d .kx-pitch-player .kx-jersey {
+    box-shadow: 0 12px 12px -4px rgba(0, 0, 0, 0.65), 0 0 12px rgba(255, 255, 255, 0.16);
+}
+
+.kx-pitch-stage.is-3d .kx-goal-3d {
+    display: block;
+    position: absolute;
+    left: 50%;
+    width: 34%;
+    height: 16px;
+    border: 2.5px solid rgba(248, 250, 252, 0.88);
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.22) 0 1px, transparent 1px 6px),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.18) 0 1px, transparent 1px 6px);
+    transform-origin: bottom center;
+    pointer-events: none;
+}
+
+.kx-pitch-stage.is-3d .kx-goal-3d.top {
+    top: -15px;
+    border-bottom: none;
+    transform: translateX(-50%) rotateX(-75deg);
+    transform-origin: bottom center;
+}
+
+.kx-pitch-stage.is-3d .kx-goal-3d.bottom {
+    bottom: -15px;
+    border-top: none;
+    transform: translateX(-50%) rotateX(75deg);
+    transform-origin: top center;
+}
+
+/* ===== Clickable Trophy Vitrine + 360° WebGL Trophy Modal ===== */
+.kx-vitrine-card.clickable {
+    appearance: none;
+    -webkit-appearance: none;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.15s ease;
+}
+
+.kx-vitrine-card.clickable:active {
+    transform: scale(0.96);
+}
+
+.kx-vitrine-3d-tag {
+    margin-top: 2px;
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-size: 9.5px;
+    font-weight: 800;
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.kx-trophy-3d-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9800;
+    background: rgba(2, 8, 5, 0.9);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: kxPageFade 0.2s ease-out;
+}
+
+.kx-trophy-3d-sheet {
+    width: 100%;
+    max-width: 400px;
+    border-radius: 22px;
+    padding: 16px;
+    background: linear-gradient(180deg, rgba(10, 32, 20, 0.98), rgba(2, 10, 5, 0.99));
+    border: 1.5px solid rgba(251, 191, 36, 0.55);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78);
+}
+
+.kx-trophy-3d-sheet.emerald {
+    border-color: rgba(16, 232, 86, 0.55);
+}
+
+.kx-trophy-3d-sheet.purple {
+    background: linear-gradient(180deg, rgba(28, 14, 48, 0.98), rgba(8, 6, 16, 0.99));
+    border-color: rgba(192, 132, 252, 0.58);
+}
+
+.kx-trophy-3d-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.kx-trophy-3d-title {
+    font-size: 18px;
+    font-weight: 900;
+    color: #fff;
+}
+
+.kx-trophy-3d-sub {
+    margin-top: 4px;
+    font-size: 12px;
+}
+
+.kx-trophy-3d-close {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.kx-trophy-3d-stage {
+    position: relative;
+    width: 100%;
+    height: 290px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, rgba(16, 232, 86, 0.16), #030e08 72%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kx-trophy-3d-stage.gold {
+    background: radial-gradient(circle at 50% 42%, rgba(251, 191, 36, 0.18), #07120c 72%);
+}
+
+.kx-trophy-3d-stage.purple {
+    background: radial-gradient(circle at 50% 42%, rgba(192, 132, 252, 0.22), #0a0714 72%);
+}
+
+.kx-trophy-3d-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+}
+
+.kx-trophy-3d-canvas:active {
+    cursor: grabbing;
+}
+
+.kx-trophy-3d-fallback {
+    width: 210px;
+    height: 210px;
+    object-fit: cover;
+    border-radius: 14px;
+}
+
+.kx-trophy-3d-fallback.locked {
+    filter: grayscale(1) brightness(0.5);
+}
+
+.kx-trophy-3d-hint {
+    position: absolute;
+    bottom: 9px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: rgba(2, 10, 5, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.kx-trophy-3d-seasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.kx-trophy-3d-chip {
+    padding: 4px 9px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+.kx-trophy-3d-chip.emerald {
+    color: #86efac;
+    background: rgba(16, 232, 86, 0.12);
+    border-color: rgba(16, 232, 86, 0.4);
+}
+
+.kx-trophy-3d-chip.purple {
+    color: #d8b4fe;
+    background: rgba(168, 85, 247, 0.14);
+    border-color: rgba(168, 85, 247, 0.42);
+}
+
 /* ===== Position-Grouped Squad Rows (KL -> DF -> OS -> FV) ===== */
 .kx-pos-groups {
     display: flex;

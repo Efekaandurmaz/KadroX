@@ -47,7 +47,11 @@
                          OySayisi="@oySayisi"
                          ToplamMac="@toplamMac"
                          ToplamGol="@toplamGol"
-                         MotmSayisi="@motmSayisi" />
+                         MotmSayisi="@motmSayisi"
+                         KupaSayisi="@hedefKupalar.Count"
+                         SonMactaMotm="@sonMactaMotm"
+                         GalibiyetSayisi="@galibiyetSayisi"
+                         MaglubiyetSayisi="@maglubiyetSayisi" />
 
         <div class="kx-card kx-record-card">
             <div class="kx-card-header" style="margin-bottom:10px;">
@@ -120,7 +124,12 @@
                         var kazanilan = hedefKupalar.Where(k => k.Tur == tur.Tur).OrderBy(k => k.SezonNo).ToList();
                         var sayi = kazanilan.Count;
                         var kilitli = sayi == 0;
-                        <div class="kx-vitrine-card @tur.Css @(kilitli ? "locked" : "")">
+                        var turKodu = tur.Tur;
+                        var turBaslik = tur.Baslik;
+                        var turGorsel = tur.Gorsel;
+                        <button type="button"
+                                class="kx-vitrine-card @tur.Css @(kilitli ? "locked" : "") clickable"
+                                @onclick="() => Kupa3DAc(turKodu, turBaslik, turGorsel, kazanilan)">
                             <div class="kx-trophy-img-wrap">
                                 <img src="@tur.Gorsel" alt="@tur.Baslik" class="kx-trophy-img" loading="lazy" />
                                 @if (sayi > 1)
@@ -137,10 +146,19 @@
                             {
                                 <div class="kx-vitrine-sub">—</div>
                             }
-                        </div>
+                            <div class="kx-vitrine-3d-tag">🧊 3D</div>
+                        </button>
                     }
                 </div>
             </div>
+
+            <Kupa3DModal Acik="@kupaModalAcik"
+                         Tur="@kupaModalTur"
+                         Baslik="@kupaModalBaslik"
+                         Gorsel="@kupaModalGorsel"
+                         Adet="@kupaModalListe.Count"
+                         Kazanilanlar="@kupaModalListe"
+                         OnKapat="() => kupaModalAcik = false" />
         }
 
         @if (aktifUyelik != null && hedefUye.Id != aktifUyelik.Id && (ayniTakimMac > 0 || karsiTakimMac > 0))
@@ -219,7 +237,22 @@
 
     private static readonly CultureInfo TrCulture = new("tr-TR");
     private List<SezonKupaService.KupaKaydi> hedefKupalar = new();
+    private bool sonMactaMotm = false;
+    private bool kupaModalAcik = false;
+    private string kupaModalTur = "Sampiyon";
+    private string kupaModalBaslik = "";
+    private string kupaModalGorsel = "";
+    private List<SezonKupaService.KupaKaydi> kupaModalListe = new();
     private GrupUyesi? aktifUyelik;
+
+    private void Kupa3DAc(string tur, string baslik, string gorsel, List<SezonKupaService.KupaKaydi> kazanilanlar)
+    {
+        kupaModalTur = tur;
+        kupaModalBaslik = baslik;
+        kupaModalGorsel = gorsel;
+        kupaModalListe = kazanilanlar;
+        kupaModalAcik = true;
+    }
     private GrupUyesi? hedefUye;
 
     private int toplamMac = 0;
@@ -371,6 +404,22 @@
 
         var rapor = SezonKupaService.Hesapla(grupMaclar, grupPuanlar);
         hedefKupalar = rapor.TumKupalar.Where(k => k.UyeId == hedefUye.Id).ToList();
+
+        sonMactaMotm = false;
+        var sonMac = grupMaclar.OrderByDescending(m => m.Tarih).ThenByDescending(m => m.Id).FirstOrDefault();
+        if (sonMac != null)
+        {
+            var sonMotm = grupPuanlar
+                .Where(p => p.MacId == sonMac.Id && p.MacinOyuncusuMu)
+                .GroupBy(p => p.HedefUyeId)
+                .Select(g => new { UyeId = g.Key, Oy = g.Count() })
+                .ToList();
+            if (sonMotm.Any())
+            {
+                var maxOy = sonMotm.Max(x => x.Oy);
+                sonMactaMotm = sonMotm.Any(x => x.UyeId == hedefUye.Id && x.Oy == maxOy);
+            }
+        }
 
         // Head-to-head & teammate stats with active user
         ayniTakimMac = 0;

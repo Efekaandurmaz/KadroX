@@ -1,0 +1,120 @@
+@namespace KadroX.Components.Shared
+@using System.Globalization
+@using KadroX.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Acik)
+{
+    var css = Tur == "Sampiyon" ? "gold" : (Tur == "GolKrali" ? "emerald" : "purple");
+    <div class="kx-trophy-3d-overlay" data-no-swipe="true" @onclick="KapatTiklandi">
+        <div class="kx-trophy-3d-sheet @css" data-no-swipe="true" @onclick:stopPropagation="true">
+            <div class="kx-trophy-3d-head">
+                <div style="min-width:0;">
+                    <div class="kx-trophy-3d-title">@Baslik</div>
+                    <div class="kx-trophy-3d-sub">
+                        @if (Adet > 1)
+                        {
+                            <span class="kx-season-pill">×@Adet Kez Kazanıldı</span>
+                        }
+                        else if (Adet == 1)
+                        {
+                            <span class="kx-season-pill">1 Kez Kazanıldı</span>
+                        }
+                        else
+                        {
+                            <span style="color:#94a3b8;">🔒 Henüz kazanılmadı</span>
+                        }
+                    </div>
+                </div>
+                <button type="button" class="kx-trophy-3d-close" @onclick="KapatTiklandi" aria-label="Kapat">✕</button>
+            </div>
+
+            <div class="kx-trophy-3d-stage @css">
+                <canvas @ref="canvasRef" class="kx-trophy-3d-canvas" style="@(webglDestek == false ? "display:none;" : "")"></canvas>
+                @if (webglDestek == false && !string.IsNullOrEmpty(Gorsel))
+                {
+                    <img src="@Gorsel" alt="@Baslik" class="kx-trophy-3d-fallback @(Adet == 0 ? "locked" : "")" />
+                }
+                <div class="kx-trophy-3d-hint">👆 Parmağınla 360° döndürerek incele</div>
+            </div>
+
+            @if (Kazanilanlar.Any())
+            {
+                <div class="kx-trophy-3d-seasons">
+                    @foreach (var k in Kazanilanlar)
+                    {
+                        var tarihStr = k.BaslangicTarihi.HasValue && k.BitisTarihi.HasValue
+                            ? $"{k.BaslangicTarihi.Value.ToString("dd MMM", TrCulture)} – {k.BitisTarihi.Value.ToString("dd MMM", TrCulture)}"
+                            : "";
+                        <span class="kx-trophy-3d-chip @css">
+                            Sezon @k.SezonNo • @k.DegerEtiketi@(!string.IsNullOrEmpty(tarihStr) ? $" ({tarihStr})" : "")
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Acik { get; set; }
+    [Parameter] public string Tur { get; set; } = "Sampiyon";
+    [Parameter] public string Baslik { get; set; } = "Kupa";
+    [Parameter] public string Gorsel { get; set; } = "";
+    [Parameter] public int Adet { get; set; }
+    [Parameter] public List<SezonKupaService.KupaKaydi> Kazanilanlar { get; set; } = new();
+    [Parameter] public EventCallback OnKapat { get; set; }
+
+    private static readonly CultureInfo TrCulture = new("tr-TR");
+    private ElementReference canvasRef;
+    private bool oncekiAcik = false;
+    private string oncekiTur = "";
+    private bool? webglDestek = null;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Acik && (!oncekiAcik || oncekiTur != Tur))
+        {
+            oncekiAcik = true;
+            oncekiTur = Tur;
+            webglDestek = null;
+            try
+            {
+                var ok = await JS.InvokeAsync<bool>("kadroxTrophy3d.mount", canvasRef, Tur, Adet == 0);
+                webglDestek = ok;
+                if (!ok) StateHasChanged();
+            }
+            catch (JSDisconnectedException) { }
+            catch (InvalidOperationException) { }
+        }
+        else if (!Acik && oncekiAcik)
+        {
+            oncekiAcik = false;
+            await UnmountAsync();
+        }
+    }
+
+    private async Task KapatTiklandi()
+    {
+        await UnmountAsync();
+        oncekiAcik = false;
+        await OnKapat.InvokeAsync();
+    }
+
+    private async Task UnmountAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("kadroxTrophy3d.unmount", canvasRef);
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (oncekiAcik)
+            await UnmountAsync();
+    }
+}

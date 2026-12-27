@@ -52,7 +52,11 @@
                      OySayisi="@oySayisi"
                      ToplamMac="@toplamMac"
                      ToplamGol="@toplamGol"
-                     MotmSayisi="@motmSayisi" />
+                     MotmSayisi="@motmSayisi"
+                     KupaSayisi="@benimKupalar.Count"
+                     SonMactaMotm="@sonMactaMotm"
+                     GalibiyetSayisi="@galibiyetSayisi"
+                     MaglubiyetSayisi="@maglubiyetSayisi" />
 
     @{
         var sonucluMac = galibiyetSayisi + maglubiyetSayisi;
@@ -329,7 +333,12 @@
                         var kazanilan = benimKupalar.Where(k => k.Tur == tur.Tur).OrderBy(k => k.SezonNo).ToList();
                         var sayi = kazanilan.Count;
                         var kilitli = sayi == 0;
-                        <div class="kx-vitrine-card @tur.Css @(kilitli ? "locked" : "")">
+                        var turKodu = tur.Tur;
+                        var turBaslik = tur.Baslik;
+                        var turGorsel = tur.Gorsel;
+                        <button type="button"
+                                class="kx-vitrine-card @tur.Css @(kilitli ? "locked" : "") clickable"
+                                @onclick="() => Kupa3DAc(turKodu, turBaslik, turGorsel, kazanilan)">
                             <div class="kx-trophy-img-wrap">
                                 <img src="@tur.Gorsel" alt="@tur.Baslik" class="kx-trophy-img" loading="lazy" />
                                 @if (sayi > 1)
@@ -346,10 +355,19 @@
                             {
                                 <div class="kx-trophy-seasons">@string.Join(", ", kazanilan.Select(x => $"S{x.SezonNo}"))</div>
                             }
-                        </div>
+                            <div class="kx-vitrine-3d-tag">🧊 3D</div>
+                        </button>
                     }
                 </div>
             </div>
+
+            <Kupa3DModal Acik="@kupaModalAcik"
+                         Tur="@kupaModalTur"
+                         Baslik="@kupaModalBaslik"
+                         Gorsel="@kupaModalGorsel"
+                         Adet="@kupaModalListe.Count"
+                         Kazanilanlar="@kupaModalListe"
+                         OnKapat="() => kupaModalAcik = false" />
 
             @if (benimKupalar.Any())
             {
@@ -402,7 +420,22 @@
     private SezonKupaService.GrupSezonRaporu sezonRaporu = new();
     private List<SezonKupaService.KupaKaydi> benimKupalar = new();
     private int? aktifSezonSiram = null;
+    private bool sonMactaMotm = false;
+    private bool kupaModalAcik = false;
+    private string kupaModalTur = "Sampiyon";
+    private string kupaModalBaslik = "";
+    private string kupaModalGorsel = "";
+    private List<SezonKupaService.KupaKaydi> kupaModalListe = new();
     private GrupUyesi? aktifUyelik;
+
+    private void Kupa3DAc(string tur, string baslik, string gorsel, List<SezonKupaService.KupaKaydi> kazanilanlar)
+    {
+        kupaModalTur = tur;
+        kupaModalBaslik = baslik;
+        kupaModalGorsel = gorsel;
+        kupaModalListe = kazanilanlar;
+        kupaModalAcik = true;
+    }
 
     private async Task MuzeyiAc()
     {
@@ -745,6 +778,22 @@
             benimKupalar = sezonRaporu.TumKupalar.Where(k => k.UyeId == aktifUyelik.Id).ToList();
             var sIdx = sezonRaporu.AktifSezon.PuanTablosu.FindIndex(x => x.UyeId == aktifUyelik.Id);
             aktifSezonSiram = sIdx >= 0 ? sIdx + 1 : null;
+
+            sonMactaMotm = false;
+            var sonMac = grupMaclar.OrderByDescending(m => m.Tarih).ThenByDescending(m => m.Id).FirstOrDefault();
+            if (sonMac != null)
+            {
+                var sonMotm = grupPuanlar
+                    .Where(p => p.MacId == sonMac.Id && p.MacinOyuncusuMu)
+                    .GroupBy(p => p.HedefUyeId)
+                    .Select(g => new { UyeId = g.Key, Oy = g.Count() })
+                    .ToList();
+                if (sonMotm.Any())
+                {
+                    var maxOy = sonMotm.Max(x => x.Oy);
+                    sonMactaMotm = sonMotm.Any(x => x.UyeId == aktifUyelik.Id && x.Oy == maxOy);
+                }
+            }
         }
         else
         {

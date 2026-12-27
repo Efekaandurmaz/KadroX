@@ -32,7 +32,7 @@
         @if (Duzenlenebilir)
         {
             <button type="button" class="kx-pitch-edit-btn @(duzenlemeModu ? "active" : "")"
-                    @onclick="() => duzenlemeModu = !duzenlemeModu">
+                    @onclick="DuzenlemeAcKapat">
                 @(duzenlemeModu ? "✓ Bitir" : "✋ Düzenle")
             </button>
             @if (duzenlemeModu || ozelKonumVar)
@@ -42,8 +42,12 @@
                 </button>
             }
         }
-        <button type="button" class="kx-pitch-reset-btn @(tamEkran ? "active" : "")"
+        <button type="button" class="kx-pitch-edit-btn @(ucBoyutlu ? "active" : "")"
                 style="@(!Duzenlenebilir ? "margin-left:auto;" : "")"
+                @onclick="UcBoyutAcKapat">
+            @(ucBoyutlu ? "🏟️ 3D Açık" : "🧊 3D Saha")
+        </button>
+        <button type="button" class="kx-pitch-reset-btn @(tamEkran ? "active" : "")"
                 @onclick="() => tamEkran = !tamEkran">
             @(tamEkran ? "✕ Kapat" : "⛶ Tam Ekran")
         </button>
@@ -56,15 +60,18 @@
         </div>
     }
 
-    <div @ref="sahaRef"
-         class="kx-pitch @(aktifDuzenle ? "editing" : "")"
-         data-editable="@(aktifDuzenle ? "true" : "false")"
-         data-no-swipe="true"
-         aria-label="2D Saha Dizilişi">
-        <div class="kx-pitch-box-top"></div>
-        <div class="kx-pitch-box-bottom"></div>
-        <div class="kx-pitch-halfline"></div>
-        <div class="kx-pitch-center-circle"></div>
+    <div class="kx-pitch-stage @(ucBoyutlu ? "is-3d" : "")">
+        <div @ref="sahaRef"
+             class="kx-pitch @(aktifDuzenle ? "editing" : "")"
+             data-editable="@(aktifDuzenle ? "true" : "false")"
+             data-no-swipe="true"
+             aria-label="@(ucBoyutlu ? "3D Saha Dizilişi" : "2D Saha Dizilişi")">
+            <div class="kx-goal-3d top" aria-hidden="true"></div>
+            <div class="kx-goal-3d bottom" aria-hidden="true"></div>
+            <div class="kx-pitch-box-top"></div>
+            <div class="kx-pitch-box-bottom"></div>
+            <div class="kx-pitch-halfline"></div>
+            <div class="kx-pitch-center-circle"></div>
 
         @foreach (var item in siyahKonumlar)
         {
@@ -117,6 +124,7 @@
                 <span class="kx-pitch-name">@KisaAd(ad)</span>
             </div>
         }
+        </div>
     </div>
 </div>
 
@@ -138,8 +146,21 @@
     private Dictionary<int, (double X, double Y)> yerelKonumlar = new();
     private int yuklenenMacId = -1;
     private bool duzenlemeModu = false;
+    private bool ucBoyutlu = false;
     private bool tamEkran = false;
     private bool jsBaglandi = false;
+
+    private void DuzenlemeAcKapat()
+    {
+        duzenlemeModu = !duzenlemeModu;
+        if (duzenlemeModu) ucBoyutlu = false;
+    }
+
+    private void UcBoyutAcKapat()
+    {
+        ucBoyutlu = !ucBoyutlu;
+        if (ucBoyutlu) duzenlemeModu = false;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

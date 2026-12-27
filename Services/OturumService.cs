@@ -18,6 +18,7 @@ public class OturumService
     public int? AktifGrupId { get; private set; }
     public bool GirisYapildiMi => AktifKullanici != null;
     public bool OturumKontrolEdildi { get; private set; } = false;
+    public bool IntroOynatildi { get; set; } = false;
     public event Action? OnChange;
 
     public OturumService(ProtectedLocalStorage localStorage, IServiceScopeFactory scopeFactory)

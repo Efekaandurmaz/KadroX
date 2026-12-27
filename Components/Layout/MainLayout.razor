@@ -208,23 +208,39 @@
                 !m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && (k.Cevap == "Geliyor" || k.Cevap == "Gelmiyor")));
 
             var katildigimBitenMaclar = maclar
-                .Where(m => m.Durum == "Oynandi"
-                    && m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
-                    && m.Katilimlar.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id && k.Cevap == "Geliyor"))
+                .Where(m => m.Durum == "Oynandi")
+                .Select(m =>
+                {
+                    var kontenjan = m.Kontenjan > 0 ? m.Kontenjan : 14;
+                    var oynayanIdler = m.Katilimlar
+                        .Where(k => k.Cevap == "Geliyor")
+                        .OrderBy(k => k.KatilimZamani ?? DateTime.MinValue)
+                        .ThenBy(k => k.Id)
+                        .Take(kontenjan)
+                        .Where(k => k.GrupUyesiId.HasValue)
+                        .Select(k => k.GrupUyesiId!.Value)
+                        .ToHashSet();
+                    return new { Mac = m, OynayanIdler = oynayanIdler };
+                })
+                .Where(x => x.OynayanIdler.Contains(aktifUyelik.Id)
+                    && x.OynayanIdler.Any(id => id != aktifUyelik.Id))
                 .ToList();
 
             if (katildigimBitenMaclar.Any())
             {
-                var bitenIdler = katildigimBitenMaclar.Select(m => m.Id).ToList();
+                var bitenIdler = katildigimBitenMaclar.Select(x => x.Mac.Id).ToList();
                 var benimOylarim = await db.OyuncuPuanlari
                     .AsNoTracking()
                     .Where(p => bitenIdler.Contains(p.MacId) && p.OyVerenUyeId == aktifUyelik.Id)
                     .ToListAsync();
 
-                foreach (var m in katildigimBitenMaclar)
+                foreach (var x in katildigimBitenMaclar)
                 {
-                    var mOylar = benimOylarim.Where(p => p.MacId == m.Id).ToList();
-                    if (!mOylar.Any(p => p.MacinOyuncusuMu) || !mOylar.Any(p => p.Puan > 0))
+                    var hedefSayi = x.OynayanIdler.Count(id => id != aktifUyelik.Id);
+                    var mOylar = benimOylarim.Where(p => p.MacId == x.Mac.Id).ToList();
+                    var motmEksik = !mOylar.Any(p => p.MacinOyuncusuMu);
+                    var puanEksik = mOylar.Count(p => p.Puan > 0 && x.OynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id) < hedefSayi;
+                    if (motmEksik || puanEksik)
                         toplam++;
                 }
             }

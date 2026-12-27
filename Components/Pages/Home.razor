@@ -1,4 +1,5 @@
 @page "/"
+@implements IDisposable
 @using System.Globalization
 @using Microsoft.EntityFrameworkCore
 @using KadroX.Data
@@ -23,15 +24,69 @@
 
     <ToastBildirim Mesaj="@bilgiMesaji" OnKapat="@(() => bilgiMesaji = "")" />
 
+    @if (introGoster || !Oturum.OturumKontrolEdildi)
+    {
+        <div class="kx-splash-overlay @(introCarpiyor ? "impact" : "")" role="status" aria-live="polite">
+            <div class="kx-impact-flash" aria-hidden="true"></div>
+            <div class="kx-impact-ring" aria-hidden="true"></div>
+            <div class="kx-impact-ring r2" aria-hidden="true"></div>
+            <svg class="kx-impact-cracks" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <g stroke="rgba(226,255,236,0.75)" stroke-width="2.2" stroke-linecap="round" fill="none">
+                    <path d="M200 200 L166 138 L152 104 L132 72" />
+                    <path d="M166 138 L138 148" />
+                    <path d="M200 200 L248 142 L268 98 L294 76" />
+                    <path d="M248 142 L276 154" />
+                    <path d="M200 200 L274 206 L318 192 L356 204" />
+                    <path d="M274 206 L296 234" />
+                    <path d="M200 200 L236 266 L252 310 L278 338" />
+                    <path d="M200 200 L156 262 L132 308 L104 334" />
+                    <path d="M156 262 L126 254" />
+                    <path d="M200 200 L124 196 L78 210 L44 194" />
+                </g>
+            </svg>
+
+            <div class="kx-splash-stage">
+                <div class="kx-splash-logo-wrap">
+                    <img src="images/logo.png?v=4" alt="KadroX" class="kx-splash-logo" />
+                </div>
+                <div class="kx-splash-ball-wrap" aria-hidden="true">
+                    <svg class="kx-splash-ball-svg" viewBox="0 0 100 100">
+                        <defs>
+                            <radialGradient id="kxBallShade" cx="35%" cy="32%" r="65%">
+                                <stop offset="0%" stop-color="#ffffff" />
+                                <stop offset="70%" stop-color="#e2e8f0" />
+                                <stop offset="100%" stop-color="#94a3b8" />
+                            </radialGradient>
+                        </defs>
+                        <circle cx="50" cy="50" r="46" fill="url(#kxBallShade)" stroke="#0f172a" stroke-width="3" />
+                        <polygon points="50,30 67,42 60,62 40,62 33,42" fill="#0f172a" />
+                        <path d="M50 30 L50 8 M67 42 L88 33 M60 62 L75 84 M40 62 L25 84 M33 42 L12 33" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round" />
+                        <polygon points="50,4 61,11 56,16 44,16 39,11" fill="#0f172a" />
+                        <polygon points="88,26 95,40 87,44 82,35" fill="#0f172a" />
+                        <polygon points="12,26 5,40 13,44 18,35" fill="#0f172a" />
+                        <polygon points="73,88 61,94 60,84 71,79" fill="#0f172a" />
+                        <polygon points="27,88 39,94 40,84 29,79" fill="#0f172a" />
+                        <circle cx="34" cy="28" r="7" fill="rgba(255,255,255,0.45)" />
+                    </svg>
+                </div>
+                <div class="kx-splash-title">Kadro<span class="kx-neon-x">X</span></div>
+                <div class="kx-splash-bar"><span class="kx-splash-bar-fill"></span></div>
+                <div class="kx-splash-sub">Yükleniyor...</div>
+            </div>
+        </div>
+    }
+
     @if (!Oturum.OturumKontrolEdildi || (Oturum.GirisYapildiMi && yukleniyor))
     {
-        <div class="kx-splash-card" role="status" aria-live="polite">
-            <div class="kx-splash-logo-wrap">
-                <img src="images/logo.png?v=4" alt="KadroX" class="kx-splash-logo" />
-            </div>
-            <div class="kx-splash-title">Kadro<span class="kx-neon-x">X</span></div>
-            <div class="kx-splash-bar"><span class="kx-splash-bar-fill"></span></div>
-            <div class="kx-splash-sub">Yükleniyor...</div>
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-60 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-85"></div>
+        </div>
+        <div class="kx-skeleton-card">
+            <div class="kx-skeleton-line w-45 h-lg"></div>
+            <div class="kx-skeleton-line w-100"></div>
+            <div class="kx-skeleton-line w-75"></div>
         </div>
     }
     else if (!Oturum.GirisYapildiMi)
@@ -371,9 +426,17 @@
     private bool takimEkleAcik = false;
     private bool ayrilOnayAcik = false;
     private bool yukleniyor = true;
+    private bool introGoster = false;
+    private bool introCarpiyor = false;
+    private bool disposed = false;
 
     protected override async Task OnInitializedAsync()
     {
+        var buAcilistaIntro = !Oturum.IntroOynatildi;
+        var introBaslangic = DateTime.UtcNow;
+        if (buAcilistaIntro)
+            introGoster = true;
+
         try
         {
             if (!Oturum.OturumKontrolEdildi || !Oturum.GirisYapildiMi)
@@ -386,6 +449,35 @@
         {
             yukleniyor = false;
         }
+
+        if (buAcilistaIntro && !disposed)
+        {
+            try
+            {
+                var gecenMs = (int)(DateTime.UtcNow - introBaslangic).TotalMilliseconds;
+                if (gecenMs < 450)
+                    await Task.Delay(450 - gecenMs);
+
+                if (disposed) return;
+
+                introCarpiyor = true;
+                StateHasChanged();
+
+                await Task.Delay(720);
+                if (disposed) return;
+            }
+            finally
+            {
+                Oturum.IntroOynatildi = true;
+                introGoster = false;
+                introCarpiyor = false;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
     }
 
     private async Task VerileriYukle()
@@ -512,11 +604,23 @@
         }
 
         var katildigimBitenMaclar = maclar
-            .Where(m => m.Durum == "Oynandi"
-                && aktifUyelik != null
-                && m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
-                && m.Katilimlar.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id && k.Cevap == "Geliyor"))
-            .OrderByDescending(m => m.Tarih)
+            .Where(m => m.Durum == "Oynandi" && aktifUyelik != null)
+            .Select(m =>
+            {
+                var kontenjan = m.Kontenjan > 0 ? m.Kontenjan : 14;
+                var oynayanIdler = m.Katilimlar
+                    .Where(k => k.Cevap == "Geliyor")
+                    .OrderBy(k => k.KatilimZamani ?? DateTime.MinValue)
+                    .ThenBy(k => k.Id)
+                    .Take(kontenjan)
+                    .Where(k => k.GrupUyesiId.HasValue)
+                    .Select(k => k.GrupUyesiId!.Value)
+                    .ToHashSet();
+                return new { Mac = m, OynayanIdler = oynayanIdler };
+            })
+            .Where(x => x.OynayanIdler.Contains(aktifUyelik!.Id)
+                && x.OynayanIdler.Any(id => id != aktifUyelik!.Id))
+            .OrderByDescending(x => x.Mac.Tarih)
             .ToList();
 
         bekleyenOylamaMac = null;
@@ -526,16 +630,18 @@
 
         if (aktifUyelik != null && katildigimBitenMaclar.Any())
         {
-            var bitenIdler = katildigimBitenMaclar.Select(m => m.Id).ToHashSet();
+            var bitenIdler = katildigimBitenMaclar.Select(x => x.Mac.Id).ToHashSet();
             var benimOylarim = tumPuanlar
                 .Where(p => bitenIdler.Contains(p.MacId) && p.OyVerenUyeId == aktifUyelik.Id)
                 .ToList();
 
-            foreach (var m in katildigimBitenMaclar)
+            foreach (var x in katildigimBitenMaclar)
             {
+                var m = x.Mac;
+                var hedefSayi = x.OynayanIdler.Count(id => id != aktifUyelik.Id);
                 var mOylar = benimOylarim.Where(p => p.MacId == m.Id).ToList();
                 var motmEksik = !mOylar.Any(p => p.MacinOyuncusuMu);
-                var puanEksik = !mOylar.Any(p => p.Puan > 0);
+                var puanEksik = mOylar.Count(p => p.Puan > 0 && x.OynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id) < hedefSayi;
                 if (motmEksik || puanEksik)
                 {
                     bekleyenOylamaSayisi++;

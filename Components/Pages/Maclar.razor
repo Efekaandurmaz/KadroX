@@ -62,13 +62,19 @@
         @{
             var acikAnketVar = anketler.Any(a => !a.Kapandi);
             var oyBekleyenBitenMaclar = maclar
-                .Where(m => m.Durum == "Oynandi"
-                    && aktifUyelik != null
-                    && m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
-                    && m.Katilimlar.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id && k.Cevap == "Geliyor")
-                    && (!macBazliPuanlar.TryGetValue(m.Id, out var mpB)
-                        || !mpB.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)
-                        || !mpB.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0)))
+                .Where(m => m.Durum == "Oynandi" && aktifUyelik != null)
+                .Where(m =>
+                {
+                    var oynayanlar = MactaOynayanlar(m);
+                    var oynayanIdler = oynayanlar.Where(k => k.GrupUyesiId.HasValue).Select(k => k.GrupUyesiId!.Value).ToHashSet();
+                    if (!oynayanIdler.Contains(aktifUyelik!.Id)) return false;
+                    var hedefSayi = oynayanIdler.Count(id => id != aktifUyelik!.Id);
+                    if (hedefSayi == 0) return false;
+                    var mpB = macBazliPuanlar.TryGetValue(m.Id, out var mpList) ? mpList : new List<OyuncuPuani>();
+                    var motmEksik = !mpB.Any(p => p.OyVerenUyeId == aktifUyelik!.Id && p.MacinOyuncusuMu);
+                    var puanEksik = mpB.Count(p => p.OyVerenUyeId == aktifUyelik!.Id && p.Puan > 0 && oynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik!.Id) < hedefSayi;
+                    return motmEksik || puanEksik;
+                })
                 .OrderByDescending(m => m.Tarih)
                 .ToList();
         }
@@ -91,9 +97,11 @@
         @if (oyBekleyenBitenMaclar.Any() && aktifUyelik != null)
         {
             var bekleyenMac = oyBekleyenBitenMaclar[0];
+            var bOynayanIdler = MactaOynayanlar(bekleyenMac).Where(k => k.GrupUyesiId.HasValue).Select(k => k.GrupUyesiId!.Value).ToHashSet();
+            var bHedefSayi = bOynayanIdler.Count(id => id != aktifUyelik.Id);
             var bPuanlar = macBazliPuanlar.TryGetValue(bekleyenMac.Id, out var bp) ? bp : new List<OyuncuPuani>();
             var bMotmEksik = !bPuanlar.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu);
-            var bPuanEksik = !bPuanlar.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0);
+            var bPuanEksik = bPuanlar.Count(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0 && bOynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id) < bHedefSayi;
             <div class="kx-inline-alert-banner vote">
                 <div class="kx-inline-alert-left" style="width:100%;">
                     <div class="kx-inline-alert-title" style="color:#fde047;">
@@ -187,8 +195,18 @@
             var asilGelenler = siraliGelenler.Take(kontenjan).ToList();
             var yedekler = siraliGelenler.Skip(kontenjan).ToList();
             var benimYedekSira = aktifUyelik != null ? yedekler.FindIndex(k => k.GrupUyesiId == aktifUyelik.Id) + 1 : 0;
-            var takimA = asilGelenler.Where(k => k.Takim == "A").ToList();
-            var takimB = asilGelenler.Where(k => k.Takim == "B").ToList();
+            var takimA = asilGelenler
+                .Where(k => k.Takim == "A")
+                .OrderBy(k => MevkiSirasi(k.GrupUyesi?.BirinciMevki ?? k.MisafirMevki))
+                .ThenBy(k => k.KatilimZamani ?? DateTime.MinValue)
+                .ThenBy(k => k.Id)
+                .ToList();
+            var takimB = asilGelenler
+                .Where(k => k.Takim == "B")
+                .OrderBy(k => MevkiSirasi(k.GrupUyesi?.BirinciMevki ?? k.MisafirMevki))
+                .ThenBy(k => k.KatilimZamani ?? DateTime.MinValue)
+                .ThenBy(k => k.Id)
+                .ToList();
 
             <div @key="mac.Id" class="kx-card">
                 <div class="kx-card-header" style="margin-bottom:10px; align-items:flex-start;">
@@ -497,28 +515,38 @@
                     }
                     else if (asilGelenler.Any())
                     {
-                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                            @foreach (var oyuncu in asilGelenler)
+                        <div class="kx-pos-groups">
+                            @foreach (var grup in MevkiyeGoreGrupla(asilGelenler))
                             {
-                                var mevki = MevkiKisalt(oyuncu.GrupUyesi?.BirinciMevki ?? oyuncu.MisafirMevki);
-                                <span style="font-size:12px; background:rgba(255,255,255,0.08); padding:4px 10px; border-radius:99px; display:inline-flex; align-items:center; gap:5px;">
-                                    @if (oyuncu.GrupUyesiId.HasValue)
-                                    {
-                                        <a href="oyuncu/@oyuncu.GrupUyesiId" class="kx-player-link">@oyuncu.GrupUyesi?.GorunenAd @(!string.IsNullOrEmpty(mevki) ? $"({mevki})" : "")</a>
-                                    }
-                                    else
-                                    {
-                                        <span>@oyuncu.MisafirAdi @(!string.IsNullOrEmpty(mevki) ? $"({mevki})" : "")</span>
-                                    }
-                                    @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
-                                    {
-                                        @if (!oyuncu.GrupUyesiId.HasValue && !string.IsNullOrWhiteSpace(oyuncu.MisafirAdi))
+                                <div class="kx-pos-row">
+                                    <div class="kx-pos-row-head">
+                                        <span class="kx-pos-badge @grup.Css">@grup.Etiket</span>
+                                        <span class="kx-pos-count">@grup.Oyuncular.Count</span>
+                                    </div>
+                                    <div class="kx-pos-chips">
+                                        @foreach (var oyuncu in grup.Oyuncular)
                                         {
-                                            <button type="button" title="Takım Üyesi Yap / Üyeye Bağla" @onclick="() => MisafirAktarAcKapat(mac.Id, oyuncu.MisafirAdi!, oyuncu.MisafirMevki)" style="background:none; border:none; color:#7dd3fc; font-size:11px; cursor:pointer; padding:0;">⬆️</button>
+                                            <span class="kx-pos-chip @grup.Css">
+                                                @if (oyuncu.GrupUyesiId.HasValue)
+                                                {
+                                                    <a href="oyuncu/@oyuncu.GrupUyesiId" class="kx-player-link">@oyuncu.GrupUyesi?.GorunenAd</a>
+                                                }
+                                                else
+                                                {
+                                                    <span>@oyuncu.MisafirAdi</span>
+                                                }
+                                                @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
+                                                {
+                                                    @if (!oyuncu.GrupUyesiId.HasValue && !string.IsNullOrWhiteSpace(oyuncu.MisafirAdi))
+                                                    {
+                                                        <button type="button" title="Takım Üyesi Yap / Üyeye Bağla" @onclick="() => MisafirAktarAcKapat(mac.Id, oyuncu.MisafirAdi!, oyuncu.MisafirMevki)" style="background:none; border:none; color:#7dd3fc; font-size:11px; cursor:pointer; padding:0;">⬆️</button>
+                                                    }
+                                                    <button type="button" @onclick="() => OyuncuyuKadrodanCikar(oyuncu.Id)" style="background:none; border:none; color:#f87171; font-size:11px; cursor:pointer; padding:0;">✕</button>
+                                                }
+                                            </span>
                                         }
-                                        <button type="button" @onclick="() => OyuncuyuKadrodanCikar(oyuncu.Id)" style="background:none; border:none; color:#f87171; font-size:11px; cursor:pointer; padding:0;">✕</button>
-                                    }
-                                </span>
+                                    </div>
+                                </div>
                             }
                         </div>
                     }
@@ -655,9 +683,24 @@
 
             @foreach (var mac in bitenMaclar)
             {
-                var gelenler = mac.Katilimlar.Where(k => k.Cevap == "Geliyor").ToList();
-                var takimA = gelenler.Where(k => k.Takim == "A").ToList();
-                var takimB = gelenler.Where(k => k.Takim == "B").ToList();
+                var gelenler = SiraliGelenler(mac);
+                var oynayanlar = MactaOynayanlar(mac);
+                var oynayanUyeIdler = oynayanlar
+                    .Where(k => k.GrupUyesiId.HasValue)
+                    .Select(k => k.GrupUyesiId!.Value)
+                    .ToHashSet();
+                var takimA = gelenler
+                    .Where(k => k.Takim == "A")
+                    .OrderBy(k => MevkiSirasi(k.GrupUyesi?.BirinciMevki ?? k.MisafirMevki))
+                    .ThenBy(k => k.KatilimZamani ?? DateTime.MinValue)
+                    .ThenBy(k => k.Id)
+                    .ToList();
+                var takimB = gelenler
+                    .Where(k => k.Takim == "B")
+                    .OrderBy(k => MevkiSirasi(k.GrupUyesi?.BirinciMevki ?? k.MisafirMevki))
+                    .ThenBy(k => k.KatilimZamani ?? DateTime.MinValue)
+                    .ThenBy(k => k.Id)
+                    .ToList();
                 var macPuanlari = macBazliPuanlar.TryGetValue(mac.Id, out var mp) ? mp : new List<OyuncuPuani>();
                 var acikMi = acikBitenMacIdler.Contains(mac.Id);
 
@@ -671,11 +714,14 @@
                 var motmOzetAd = enCokMotmOy > 0
                     ? string.Join(", ", motmOzetGruplari.Where(x => x.Oy == enCokMotmOy).Select(x => x.Ad))
                     : "";
-                var benimOyBekliyor = aktifUyelik != null
-                    && gelenler.Any(k => k.GrupUyesiId == aktifUyelik.Id)
-                    && gelenler.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id)
-                    && (!macPuanlari.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)
-                        || !macPuanlari.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0));
+                var benMactaOynadimMi = aktifUyelik != null && oynayanUyeIdler.Contains(aktifUyelik.Id);
+                var benimPuanlanabilirSayi = aktifUyelik != null
+                    ? oynayanUyeIdler.Count(id => id != aktifUyelik.Id)
+                    : 0;
+                var benimOyBekliyor = benMactaOynadimMi
+                    && benimPuanlanabilirSayi > 0
+                    && (!macPuanlari.Any(p => p.OyVerenUyeId == aktifUyelik!.Id && p.MacinOyuncusuMu)
+                        || macPuanlari.Count(p => p.OyVerenUyeId == aktifUyelik!.Id && p.Puan > 0 && oynayanUyeIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik!.Id) < benimPuanlanabilirSayi);
 
                 <div @key="mac.Id" class="kx-card kx-finished-card @(acikMi ? "open" : "")">
                     <button type="button" class="kx-finished-header" @onclick="() => BitenMacAcKapat(mac.Id)">
@@ -711,117 +757,111 @@
                         <div class="kx-finished-body">
                             @if (aktifUyelik != null)
                             {
-                                var puanlanabilir = gelenler.Where(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id).ToList();
-                                if (puanlanabilir.Any())
+                                if (!benMactaOynadimMi)
                                 {
-                                    var benimMotmOy = macPuanlari.FirstOrDefault(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu);
-                                    var benPuanVerdimMi = macPuanlari.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0);
-
-                                    <div class="kx-vote-actions">
-                                        <button type="button" class="kx-btn-motm @(motmPanelMacId == mac.Id ? "active" : "")"
-                                                @onclick="() => MotmPaneliAcKapat(mac.Id)">
-                                            @(motmPanelMacId == mac.Id ? "✕ Seçimi Kapat" : (benimMotmOy != null ? "👑 Maçın Oyuncusu ✓" : "👑 Maçın Oyuncusu"))
-                                        </button>
-                                        <button type="button" class="kx-btn-rate @(puanlananMacId == mac.Id ? "active" : "")"
-                                                @onclick="() => PuanlamaPaneliAc(mac.Id, puanlanabilir)">
-                                            @(puanlananMacId == mac.Id ? "✕ Puanı Kapat" : (benPuanVerdimMi ? "⭐ Puanları Düzenle" : "⭐ Oyuncuları Puanla"))
-                                        </button>
+                                    <div class="kx-vote-locked-info">
+                                        ℹ️ Sadece bu maçta oynayan oyuncular puanlama ve Maçın Oyuncusu oylaması yapabilir.
                                     </div>
-
-                                    <button type="button" class="kx-wa-share-btn" style="width:100%; margin-bottom:10px;" @onclick="() => WhatsAppMacOylamaDuyurKopyala(mac)">
-                                        📢 Oylamayı WhatsApp'ta Duyur
-                                    </button>
-
-                                    @if (motmPanelMacId == mac.Id)
+                                }
+                                else
+                                {
+                                    var puanlanabilir = oynayanlar.Where(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id).ToList();
+                                    if (puanlanabilir.Any())
                                     {
-                                        <div class="kx-motm-panel">
-                                            <div style="font-size:13.5px; font-weight:800; color:#fde047; margin-bottom:4px;">
-                                                👑 Maçın Oyuncusunu Seç
-                                            </div>
-                                            <div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">
-                                                Bir oyuncuya dokun — seçtiğin kişiye <strong>+1 oy</strong> eklenir. İstediğin zaman değiştirebilirsin.
-                                            </div>
-                                            @if (benimMotmOy != null)
-                                            {
-                                                <div style="font-size:12px; color:#fde68a; margin-bottom:10px; padding:6px 10px; border-radius:9px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.3);">
-                                                    Mevcut seçimin: <strong>@(benimMotmOy.HedefUye?.GorunenAd ?? "Oyuncu")</strong> ✓
-                                                </div>
-                                            }
-                                            <div class="kx-motm-grid">
-                                                @foreach (var o in puanlanabilir)
-                                                {
-                                                    var hedefId = o.GrupUyesiId!.Value;
-                                                    var ad = o.GrupUyesi?.GorunenAd ?? "Oyuncu";
-                                                    var mevki = MevkiKisalt(o.GrupUyesi?.BirinciMevki);
-                                                    var seciliMi = benimMotmOy?.HedefUyeId == hedefId;
-                                                    var toplamMotmOyu = macPuanlari.Count(p => p.HedefUyeId == hedefId && p.MacinOyuncusuMu);
+                                        var benimMotmOy = macPuanlari.FirstOrDefault(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu);
+                                        var puanlanmisHedefIdler = macPuanlari
+                                            .Where(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0 && oynayanUyeIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id)
+                                            .Select(p => p.HedefUyeId)
+                                            .ToHashSet();
+                                        var kalanPuanlanabilir = puanlanabilir
+                                            .Where(k => !puanlanmisHedefIdler.Contains(k.GrupUyesiId!.Value))
+                                            .ToList();
+                                        var toplamSayi = puanlanabilir.Count;
+                                        var puanlananSayi = toplamSayi - kalanPuanlanabilir.Count;
 
-                                                    <button type="button" class="kx-motm-option @(seciliMi ? "selected" : "")"
-                                                            @onclick="() => MotmOyVer(mac.Id, hedefId, ad)">
-                                                        @if (seciliMi && motmAnimUyeId == hedefId)
-                                                        {
-                                                            <span @key="motmAnimTick" class="kx-crown-burst" aria-hidden="true">👑</span>
-                                                        }
-                                                        <span class="kx-motm-option-name">
-                                                            @ad@(!string.IsNullOrEmpty(mevki) ? $" ({mevki})" : "")
-                                                        </span>
-                                                        <div class="kx-motm-option-meta">
-                                                            <span>@(toplamMotmOyu > 0 ? $"👑 {toplamMotmOyu} oy" : "0 oy")</span>
-                                                            <span class="kx-motm-option-badge">@(seciliMi ? "✓ Seçimin" : "+1 Oy")</span>
-                                                        </div>
-                                                    </button>
-                                                }
-                                            </div>
+                                        <div class="kx-vote-actions">
+                                            <button type="button" class="kx-btn-motm @(motmPanelMacId == mac.Id ? "active" : "")"
+                                                    disabled="@(benimMotmOy != null)"
+                                                    @onclick="() => MotmPaneliAcKapat(mac.Id, benimMotmOy != null)">
+                                                @(benimMotmOy != null
+                                                    ? $"👑 MOTM: {benimMotmOy.HedefUye?.GorunenAd ?? "Seçildi"} 🔒"
+                                                    : (motmPanelMacId == mac.Id ? "✕ Seçimi Kapat" : "👑 Maçın Oyuncusu"))
+                                            </button>
+                                            <button type="button" class="kx-btn-rate @(puanlananMacId == mac.Id ? "active" : "")"
+                                                    disabled="@(!kalanPuanlanabilir.Any())"
+                                                    @onclick="() => PuanlamaPaneliAc(mac.Id, benMactaOynadimMi, kalanPuanlanabilir.Any())">
+                                                @(!kalanPuanlanabilir.Any()
+                                                    ? "⭐ Puanlama Tamamlandı 🔒"
+                                                    : (puanlananMacId == mac.Id
+                                                        ? "✕ Puanı Kapat"
+                                                        : (puanlananSayi > 0 ? $"⭐ Devam Et ({kalanPuanlanabilir.Count} kaldı)" : "⭐ Oyuncuları Puanla")))
+                                            </button>
                                         </div>
-                                    }
 
-                                    @if (puanlananMacId == mac.Id)
-                                    {
-                                        var toplamKart = puanlanabilir.Count;
-                                        var guvenliIdx = Math.Clamp(puanKartIndex, 0, toplamKart);
-                                        var ilerlemeYuzde = toplamKart > 0 ? (int)Math.Round((double)Math.Min(guvenliIdx, toplamKart) * 100.0 / toplamKart) : 0;
+                                        <button type="button" class="kx-wa-share-btn" style="width:100%; margin-bottom:10px;" @onclick="() => WhatsAppMacOylamaDuyurKopyala(mac)">
+                                            📢 Oylamayı WhatsApp'ta Duyur
+                                        </button>
 
-                                        <div class="kx-rate-deck" data-no-swipe="true">
-                                            <div class="kx-rate-deck-top">
-                                                <span class="kx-rate-deck-count">
-                                                    @(guvenliIdx < toplamKart ? $"Oyuncu {guvenliIdx + 1} / {toplamKart}" : $"✅ Özet ({puanTaslaklari.Count}/{toplamKart})")
-                                                </span>
-                                                <div style="display:flex; align-items:center; gap:6px;">
-                                                    @if (benPuanVerdimMi)
+                                        @if (motmPanelMacId == mac.Id && benimMotmOy == null)
+                                        {
+                                            <div class="kx-motm-panel">
+                                                <div style="font-size:13.5px; font-weight:800; color:#fde047; margin-bottom:4px;">
+                                                    👑 Maçın Oyuncusunu Seç
+                                                </div>
+                                                <div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">
+                                                    Bir oyuncuya dokun — seçimin <strong>anında kilitlenir 🔒</strong> ve sonradan değiştirilemez.
+                                                </div>
+                                                <div class="kx-motm-grid">
+                                                    @foreach (var o in puanlanabilir)
                                                     {
-                                                        <button type="button" class="kx-cancel-match-btn" style="padding:3px 8px; font-size:10.5px;"
-                                                                @onclick="() => PuanlarimiTemizle(mac.Id)">
-                                                            🗑️ Puanlarımı Sil
-                                                        </button>
-                                                    }
-                                                    @if (puanTaslaklari.Any() && guvenliIdx < toplamKart)
-                                                    {
-                                                        <button type="button" class="kx-rate-quick-save" @onclick="() => PuanlariKaydet(mac.Id)">
-                                                            ✓ Kaydet (@puanTaslaklari.Count)
+                                                        var hedefId = o.GrupUyesiId!.Value;
+                                                        var ad = o.GrupUyesi?.GorunenAd ?? "Oyuncu";
+                                                        var mevki = MevkiKisalt(o.GrupUyesi?.BirinciMevki);
+                                                        var toplamMotmOyu = macPuanlari.Count(p => p.HedefUyeId == hedefId && p.MacinOyuncusuMu);
+
+                                                        <button type="button" class="kx-motm-option"
+                                                                disabled="@motmKaydediliyor"
+                                                                @onclick="() => MotmOyVer(mac.Id, hedefId, ad)">
+                                                            <span class="kx-motm-option-name">
+                                                                @ad@(!string.IsNullOrEmpty(mevki) ? $" ({mevki})" : "")
+                                                            </span>
+                                                            <div class="kx-motm-option-meta">
+                                                                <span>@(toplamMotmOyu > 0 ? $"👑 {toplamMotmOyu} oy" : "0 oy")</span>
+                                                                <span class="kx-motm-option-badge">🔒 Seç &amp; Kilitle</span>
+                                                            </div>
                                                         </button>
                                                     }
                                                 </div>
                                             </div>
+                                        }
 
-                                            <div class="kx-rate-progress-track">
-                                                <div class="kx-rate-progress-fill" style="width:@(ilerlemeYuzde)%;"></div>
-                                            </div>
+                                        @if (puanlananMacId == mac.Id && kalanPuanlanabilir.Any())
+                                        {
+                                            var guvenliIdx = puanKartIndex % kalanPuanlanabilir.Count;
+                                            var ilerlemeYuzde = toplamSayi > 0 ? (int)Math.Round((double)puanlananSayi * 100.0 / toplamSayi) : 0;
+                                            var aktif = kalanPuanlanabilir[guvenliIdx];
+                                            var hedefId = aktif.GrupUyesiId!.Value;
+                                            var sezonOrt = genelReytingler.TryGetValue(hedefId, out var r) ? (double?)r : null;
 
-                                            @if (guvenliIdx < toplamKart)
-                                            {
-                                                var aktif = puanlanabilir[guvenliIdx];
-                                                var hedefId = aktif.GrupUyesiId!.Value;
-                                                var sezonOrt = genelReytingler.TryGetValue(hedefId, out var r) ? (double?)r : null;
-                                                var seciliPuan = puanTaslaklari.TryGetValue(hedefId, out var sp) ? (int?)sp : null;
+                                            <div class="kx-rate-deck" data-no-swipe="true">
+                                                <div class="kx-rate-deck-top">
+                                                    <span class="kx-rate-deck-count">
+                                                        Kalan: @kalanPuanlanabilir.Count / @toplamSayi • Puan verince kilitlenir 🔒
+                                                    </span>
+                                                </div>
 
-                                                <div @key="@($"rc-{mac.Id}-{guvenliIdx}")" class="kx-rate-card-stage @(puanKartYon >= 0 ? "next" : "prev")">
+                                                <div class="kx-rate-progress-track">
+                                                    <div class="kx-rate-progress-fill" style="width:@(ilerlemeYuzde)%;"></div>
+                                                </div>
+
+                                                <div @key="@($"rc-{mac.Id}-{hedefId}")" class="kx-rate-card-stage next">
                                                     <FifaPuanKarti Ad="@(aktif.GrupUyesi?.GorunenAd ?? "Oyuncu")"
                                                                    MevkiKisa="@MevkiKisalt(aktif.GrupUyesi?.BirinciMevki)"
                                                                    Rol="@(aktif.GrupUyesi?.Rol ?? "Oyuncu")"
                                                                    Takim="@aktif.Takim"
                                                                    MacGolu="@aktif.Gol"
                                                                    SezonReytingi="@sezonOrt"
-                                                                   SecilenPuan="@seciliPuan" />
+                                                                   SecilenPuan="null" />
                                                 </div>
 
                                                 <div class="kx-quick-score-row">
@@ -829,57 +869,31 @@
                                                     {
                                                         var skor = s;
                                                         <button type="button"
-                                                                class="kx-qscore s-@skor @(seciliPuan == skor ? "selected" : "")"
-                                                                @onclick="() => HizliPuanSec(hedefId, skor, toplamKart)">
+                                                                class="kx-qscore s-@skor"
+                                                                disabled="@puanKaydediliyor"
+                                                                @onclick="() => HizliPuanSecVeKaydetAsync(mac.Id, hedefId, skor)">
                                                             @skor
                                                         </button>
                                                     }
                                                 </div>
 
-                                                <div class="kx-quick-aux-row">
-                                                    <button type="button" class="kx-qaux-btn" disabled="@(guvenliIdx == 0)" @onclick="HizliOncekiKart">
-                                                        ← Geri
+                                                <div class="kx-quick-aux-row" style="@(kalanPuanlanabilir.Count > 1 ? "grid-template-columns:1fr 1fr;" : "grid-template-columns:1fr;")">
+                                                    <button type="button" class="kx-qaux-btn low"
+                                                            disabled="@puanKaydediliyor"
+                                                            @onclick="() => HizliPuanSecVeKaydetAsync(mac.Id, hedefId, 4)">
+                                                        😕 4 Ver
                                                     </button>
-                                                    <button type="button" class="kx-qaux-btn low @(seciliPuan == 4 ? "selected" : "")"
-                                                            @onclick="() => HizliPuanSec(hedefId, 4, toplamKart)">
-                                                        😕 4
-                                                    </button>
-                                                    <button type="button" class="kx-qaux-btn skip"
-                                                            @onclick="() => HizliOyuncuGec(hedefId, toplamKart)">
-                                                        ⏭️ Geç
-                                                    </button>
-                                                </div>
-                                            }
-                                            else
-                                            {
-                                                <div style="text-align:center; margin-top:6px;">
-                                                    <div style="font-size:14px; font-weight:800; color:#fde047;">⭐ Puanlama Tamamlandı!</div>
-                                                    <div style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">Değiştirmek istediğin oyuncuya dokunabilirsin.</div>
-                                                </div>
-
-                                                <div class="kx-rate-summary-grid">
-                                                    @for (int i = 0; i < toplamKart; i++)
+                                                    @if (kalanPuanlanabilir.Count > 1)
                                                     {
-                                                        var kartIdx = i;
-                                                        var o = puanlanabilir[i];
-                                                        var uId = o.GrupUyesiId!.Value;
-                                                        var varPuan = puanTaslaklari.TryGetValue(uId, out var pp);
-                                                        <button type="button" class="kx-rate-sum-chip @(varPuan ? "rated" : "skipped")"
-                                                                @onclick="() => HizliKartaGit(kartIdx)">
-                                                            <span class="kx-rate-sum-name">@(o.GrupUyesi?.GorunenAd ?? "Oyuncu")</span>
-                                                            <span class="kx-rate-sum-val">@(varPuan ? pp.ToString() : "—")</span>
+                                                        <button type="button" class="kx-qaux-btn skip"
+                                                                disabled="@puanKaydediliyor"
+                                                                @onclick="() => SonrayaBirak(guvenliIdx, kalanPuanlanabilir.Count)">
+                                                            ⏭️ Sonraya Bırak
                                                         </button>
                                                     }
                                                 </div>
-
-                                                <button type="button" class="kx-btn-neon-primary" style="padding:11px;" @onclick="() => PuanlariKaydet(mac.Id)">
-                                                    ⭐ Puanları Kaydet (@puanTaslaklari.Count Oyuncu)
-                                                </button>
-                                                <button type="button" class="kx-expand-btn-sm" style="margin-top:8px;" @onclick="HizliOncekiKart">
-                                                    ← Son Oyuncuya Dön
-                                                </button>
-                                            }
-                                        </div>
+                                            </div>
+                                        }
                                     }
                                 }
                             }
@@ -888,7 +902,7 @@
                             {
                                 var oyKullananSayisi = macPuanlari.Where(p => p.Puan > 0).Select(p => p.OyVerenUyeId).Distinct().Count();
                                 var motmOySayisi = macPuanlari.Where(p => p.MacinOyuncusuMu).Select(p => p.OyVerenUyeId).Distinct().Count();
-                                var kayitliGelenSayisi = gelenler.Count(k => k.GrupUyesiId != null);
+                                var kayitliGelenSayisi = oynayanlar.Count(k => k.GrupUyesiId != null);
                                 var oyuncuOzetleri = macPuanlari
                                     .GroupBy(p => p.HedefUyeId)
                                     .Select(g =>
@@ -1121,18 +1135,35 @@
                                 }
                                 else if (gelenler.Any())
                                 {
-                                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                                        @foreach (var oyuncu in gelenler)
+                                    <div class="kx-pos-groups">
+                                        @foreach (var grup in MevkiyeGoreGrupla(gelenler))
                                         {
-                                            var mevki = MevkiKisalt(oyuncu.GrupUyesi?.BirinciMevki ?? oyuncu.MisafirMevki);
-                                            <span style="font-size:12px; background:rgba(255,255,255,0.08); padding:4px 10px; border-radius:99px; display:inline-flex; align-items:center; gap:5px;">
-                                                <span>@(oyuncu.GrupUyesi?.GorunenAd ?? oyuncu.MisafirAdi) @(!string.IsNullOrEmpty(mevki) ? $"({mevki})" : "")</span>
-                                                @if (!oyuncu.GrupUyesiId.HasValue && !string.IsNullOrWhiteSpace(oyuncu.MisafirAdi) && (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan"))
-                                                {
-                                                    <button type="button" title="Takım Üyesi Yap / Üyeye Bağla" @onclick="() => MisafirAktarAcKapat(mac.Id, oyuncu.MisafirAdi!, oyuncu.MisafirMevki)" style="background:none; border:none; color:#7dd3fc; font-size:11px; cursor:pointer; padding:0;">⬆️</button>
-                                                    <button type="button" title="Kadrodan Çıkar" @onclick="() => OyuncuyuKadrodanCikar(oyuncu.Id)" style="background:none; border:none; color:#f87171; font-size:11px; cursor:pointer; padding:0;">✕</button>
-                                                }
-                                            </span>
+                                            <div class="kx-pos-row">
+                                                <div class="kx-pos-row-head">
+                                                    <span class="kx-pos-badge @grup.Css">@grup.Etiket</span>
+                                                    <span class="kx-pos-count">@grup.Oyuncular.Count</span>
+                                                </div>
+                                                <div class="kx-pos-chips">
+                                                    @foreach (var oyuncu in grup.Oyuncular)
+                                                    {
+                                                        <span class="kx-pos-chip @grup.Css">
+                                                            @if (oyuncu.GrupUyesiId.HasValue)
+                                                            {
+                                                                <a href="oyuncu/@oyuncu.GrupUyesiId" class="kx-player-link">@oyuncu.GrupUyesi?.GorunenAd</a>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span>@oyuncu.MisafirAdi</span>
+                                                            }
+                                                            @if (!oyuncu.GrupUyesiId.HasValue && !string.IsNullOrWhiteSpace(oyuncu.MisafirAdi) && (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan"))
+                                                            {
+                                                                <button type="button" title="Takım Üyesi Yap / Üyeye Bağla" @onclick="() => MisafirAktarAcKapat(mac.Id, oyuncu.MisafirAdi!, oyuncu.MisafirMevki)" style="background:none; border:none; color:#7dd3fc; font-size:11px; cursor:pointer; padding:0;">⬆️</button>
+                                                                <button type="button" title="Kadrodan Çıkar" @onclick="() => OyuncuyuKadrodanCikar(oyuncu.Id)" style="background:none; border:none; color:#f87171; font-size:11px; cursor:pointer; padding:0;">✕</button>
+                                                            }
+                                                        </span>
+                                                    }
+                                                </div>
+                                            </div>
                                         }
                                     </div>
                                 }
@@ -1193,6 +1224,103 @@
                                     </div>
                                 }
                             </div>
+
+                            @{
+                                var oynayanUyeler = oynayanlar
+                                    .Where(k => k.GrupUyesiId.HasValue)
+                                    .ToList();
+                            }
+                            @if (oynayanUyeler.Count > 1)
+                            {
+                                var tamamlayanlar = new List<string>();
+                                var eksikOlanlar = new List<(string Ad, string Not)>();
+                                var hicVermeyenler = new List<string>();
+
+                                foreach (var oy in oynayanUyeler)
+                                {
+                                    var uid = oy.GrupUyesiId!.Value;
+                                    var ad = oy.GrupUyesi?.GorunenAd ?? "Oyuncu";
+                                    var digerSayi = oynayanUyeIdler.Count(id => id != uid);
+                                    var kendiMotm = macPuanlari.Any(p => p.OyVerenUyeId == uid && p.MacinOyuncusuMu);
+                                    var verilenPuanSayi = macPuanlari.Count(p => p.OyVerenUyeId == uid && p.Puan > 0 && oynayanUyeIdler.Contains(p.HedefUyeId) && p.HedefUyeId != uid);
+                                    var puanTamam = verilenPuanSayi >= digerSayi;
+
+                                    if (kendiMotm && puanTamam)
+                                    {
+                                        tamamlayanlar.Add(ad);
+                                    }
+                                    else if (!kendiMotm && verilenPuanSayi == 0)
+                                    {
+                                        hicVermeyenler.Add(ad);
+                                    }
+                                    else
+                                    {
+                                        var not = (!kendiMotm, !puanTamam) switch
+                                        {
+                                            (true, false) => "👑 MOTM eksik",
+                                            (false, true) => verilenPuanSayi == 0 ? "⭐ Puan eksik" : $"⭐ {verilenPuanSayi}/{digerSayi}",
+                                            (true, true) => $"👑 MOTM + ⭐ {verilenPuanSayi}/{digerSayi}",
+                                            _ => ""
+                                        };
+                                        eksikOlanlar.Add((ad, not));
+                                    }
+                                }
+
+                                var eksikHatirlatmaListesi = eksikOlanlar.Select(x => x.Ad).ToList();
+                                <div class="kx-vote-status-box">
+                                    <div class="kx-card-header" style="margin-bottom:8px;">
+                                        <span style="font-size:13px; font-weight:800; color:#e2e8f0;">📋 Oylama Durumu</span>
+                                        <span style="font-size:11.5px; color:#94a3b8;">@tamamlayanlar.Count / @oynayanUyeler.Count tamamlandı</span>
+                                    </div>
+
+                                    @if (tamamlayanlar.Any())
+                                    {
+                                        <div class="kx-vstat-group">
+                                            <div class="kx-vstat-label done">✅ Tamamlayanlar (@tamamlayanlar.Count)</div>
+                                            <div class="kx-vstat-chips">
+                                                @foreach (var ad in tamamlayanlar)
+                                                {
+                                                    <span class="kx-vstat-chip done">@ad</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+
+                                    @if (eksikOlanlar.Any())
+                                    {
+                                        <div class="kx-vstat-group">
+                                            <div class="kx-vstat-label partial">⏳ Eksik Oyu Olanlar (@eksikOlanlar.Count)</div>
+                                            <div class="kx-vstat-chips">
+                                                @foreach (var item in eksikOlanlar)
+                                                {
+                                                    <span class="kx-vstat-chip partial">@item.Ad <small>• @item.Not</small></span>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+
+                                    @if (hicVermeyenler.Any())
+                                    {
+                                        <div class="kx-vstat-group">
+                                            <div class="kx-vstat-label missing">❌ Hiç Oy Vermeyenler (@hicVermeyenler.Count)</div>
+                                            <div class="kx-vstat-chips">
+                                                @foreach (var ad in hicVermeyenler)
+                                                {
+                                                    <span class="kx-vstat-chip missing">@ad</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+
+                                    @if (eksikOlanlar.Any() || hicVermeyenler.Any())
+                                    {
+                                        <button type="button" class="kx-wa-share-btn" style="width:100%; margin-top:8px;"
+                                                @onclick="() => WhatsAppMacEksikOyHatirlatKopyala(mac, eksikHatirlatmaListesi, hicVermeyenler)">
+                                            📢 Oy Vermeyenlere WhatsApp Hatırlatma
+                                        </button>
+                                    }
+                                </div>
+                            }
 
                             @if (aktifUyelik?.Rol == "Kurucu" || aktifUyelik?.Rol == "Kaptan")
                             {
@@ -1483,6 +1611,48 @@
             .ThenBy(k => k.Id)
             .ToList();
 
+    private static List<MacKatilim> MactaOynayanlar(Mac mac)
+    {
+        var kontenjan = mac.Kontenjan > 0 ? mac.Kontenjan : 14;
+        return SiraliGelenler(mac).Take(kontenjan).ToList();
+    }
+
+    private static int MevkiSirasi(string? mevki) => mevki switch
+    {
+        "Kaleci" => 0,
+        "Defans" => 1,
+        "Orta Saha" => 2,
+        "Forvet" => 3,
+        _ => 4
+    };
+
+    private static List<(string Kod, string Etiket, string Css, List<MacKatilim> Oyuncular)> MevkiyeGoreGrupla(IEnumerable<MacKatilim> oyuncular)
+    {
+        var tanimlar = new (int Sira, string Kod, string Etiket, string Css)[]
+        {
+            (0, "KL", "🧤 Kaleci (KL)", "kl"),
+            (1, "DF", "🛡️ Defans (DF)", "df"),
+            (2, "OS", "⚙️ Orta Saha (OS)", "os"),
+            (3, "FV", "⚡ Forvet (FV)", "fv"),
+            (4, "—", "👤 Mevkisiz", "other")
+        };
+
+        var gruplar = oyuncular
+            .GroupBy(k => MevkiSirasi(k.GrupUyesi?.BirinciMevki ?? k.MisafirMevki))
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderBy(k => k.KatilimZamani ?? DateTime.MinValue).ThenBy(k => k.Id).ToList()
+            );
+
+        var sonuc = new List<(string Kod, string Etiket, string Css, List<MacKatilim> Oyuncular)>();
+        foreach (var t in tanimlar)
+        {
+            if (gruplar.TryGetValue(t.Sira, out var liste) && liste.Count > 0)
+                sonuc.Add((t.Kod, t.Etiket, t.Css, liste));
+        }
+        return sonuc;
+    }
+
     private bool yeniAnketAcik = false;
     private string anketBaslik = "";
     private List<AnketSecenekTaslak> anketSecenekTaslaklari = new()
@@ -1512,9 +1682,9 @@
 
     private int? puanlananMacId = null;
     private int? motmPanelMacId = null;
-    private Dictionary<int, int> puanTaslaklari = new();
     private int puanKartIndex = 0;
-    private int puanKartYon = 1;
+    private bool puanKaydediliyor = false;
+    private bool motmKaydediliyor = false;
 
     private Dictionary<int, double> genelReytingler = new();
     private Dictionary<int, List<OyuncuPuani>> macBazliPuanlar = new();
@@ -1617,20 +1787,25 @@
                         aktifSekme = "maclar";
                         acikBitenMacIdler.Add(hedefMac.Id);
 
-                        var puanlanabilir = hedefMac.Katilimlar
-                            .Where(k => k.Cevap == "Geliyor" && k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id)
-                            .ToList();
+                        var oynayanlar = MactaOynayanlar(hedefMac);
+                        var oynayanIdler = oynayanlar.Where(k => k.GrupUyesiId.HasValue).Select(k => k.GrupUyesiId!.Value).ToHashSet();
+                        var benMactaOynadimMi = oynayanIdler.Contains(aktifUyelik.Id);
+                        var hedefSayi = oynayanIdler.Count(id => id != aktifUyelik.Id);
 
-                        if (puanlanabilir.Any())
+                        if (benMactaOynadimMi && hedefSayi > 0)
                         {
-                            if (string.Equals(OylaPanel, "motm", StringComparison.OrdinalIgnoreCase))
+                            var mp = macBazliPuanlar.TryGetValue(hedefMac.Id, out var mpList) ? mpList : new List<OyuncuPuani>();
+                            var motmVerdiMi = mp.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu);
+                            var kalanVar = mp.Count(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0 && oynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id) < hedefSayi;
+
+                            if (string.Equals(OylaPanel, "motm", StringComparison.OrdinalIgnoreCase) && !motmVerdiMi)
                             {
                                 motmPanelMacId = hedefMac.Id;
                                 puanlananMacId = null;
                             }
-                            else if (string.Equals(OylaPanel, "puan", StringComparison.OrdinalIgnoreCase))
+                            else if (string.Equals(OylaPanel, "puan", StringComparison.OrdinalIgnoreCase) && kalanVar)
                             {
-                                await PuanlamaPaneliAc(hedefMac.Id, puanlanabilir);
+                                PuanlamaPaneliAc(hedefMac.Id, true, true);
                             }
                         }
                     }
@@ -1639,12 +1814,17 @@
                 {
                     otomatikOylamaAcildi = true;
                     var ilkOyBekleyen = maclar
-                        .Where(m => m.Durum == "Oynandi"
-                            && m.Katilimlar.Any(k => k.GrupUyesiId == aktifUyelik.Id && k.Cevap == "Geliyor")
-                            && m.Katilimlar.Any(k => k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id && k.Cevap == "Geliyor")
-                            && (!macBazliPuanlar.TryGetValue(m.Id, out var mp)
-                                || !mp.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)
-                                || !mp.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0)))
+                        .Where(m => m.Durum == "Oynandi")
+                        .Where(m =>
+                        {
+                            var oynayanIdler = MactaOynayanlar(m).Where(k => k.GrupUyesiId.HasValue).Select(k => k.GrupUyesiId!.Value).ToHashSet();
+                            if (!oynayanIdler.Contains(aktifUyelik.Id)) return false;
+                            var hedefSayi = oynayanIdler.Count(id => id != aktifUyelik.Id);
+                            if (hedefSayi == 0) return false;
+                            var mp = macBazliPuanlar.TryGetValue(m.Id, out var mpList) ? mpList : new List<OyuncuPuani>();
+                            return !mp.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)
+                                || mp.Count(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0 && oynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id) < hedefSayi;
+                        })
                         .OrderByDescending(m => m.Tarih)
                         .FirstOrDefault();
                     if (ilkOyBekleyen != null)
@@ -1737,29 +1917,41 @@
 
     private void MotmVeAc(int macId)
     {
+        if (aktifUyelik == null) return;
+        var mac = maclar.FirstOrDefault(m => m.Id == macId);
+        if (mac == null) return;
+        var oynayanIdler = MactaOynayanlar(mac).Where(k => k.GrupUyesiId.HasValue).Select(k => k.GrupUyesiId!.Value).ToHashSet();
+        if (!oynayanIdler.Contains(aktifUyelik.Id)) return;
+
+        var mp = macBazliPuanlar.TryGetValue(macId, out var mpList) ? mpList : new List<OyuncuPuani>();
+        if (mp.Any(p => p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu)) return;
+
         aktifSekme = "maclar";
         acikBitenMacIdler.Add(macId);
         motmPanelMacId = macId;
         puanlananMacId = null;
     }
 
-    private async Task PuanVeAc(Mac mac)
+    private void PuanVeAc(Mac mac)
     {
         if (aktifUyelik == null) return;
+        var oynayanIdler = MactaOynayanlar(mac).Where(k => k.GrupUyesiId.HasValue).Select(k => k.GrupUyesiId!.Value).ToHashSet();
+        if (!oynayanIdler.Contains(aktifUyelik.Id)) return;
+
+        var hedefSayi = oynayanIdler.Count(id => id != aktifUyelik.Id);
+        var mp = macBazliPuanlar.TryGetValue(mac.Id, out var mpList) ? mpList : new List<OyuncuPuani>();
+        var kalanVar = mp.Count(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0 && oynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id) < hedefSayi;
+        if (hedefSayi == 0 || !kalanVar) return;
+
         aktifSekme = "maclar";
         acikBitenMacIdler.Add(mac.Id);
-        var puanlanabilir = mac.Katilimlar
-            .Where(k => k.Cevap == "Geliyor" && k.GrupUyesiId != null && k.GrupUyesiId != aktifUyelik.Id)
-            .ToList();
-        if (puanlanabilir.Any())
-        {
-            puanlananMacId = null;
-            await PuanlamaPaneliAc(mac.Id, puanlanabilir);
-        }
+        puanlananMacId = null;
+        PuanlamaPaneliAc(mac.Id, true, true);
     }
 
-    private void MotmPaneliAcKapat(int macId)
+    private void MotmPaneliAcKapat(int macId, bool kilitliMi = false)
     {
+        if (kilitliMi) return;
         if (motmPanelMacId == macId)
         {
             motmPanelMacId = null;
@@ -1773,20 +1965,51 @@
 
     private async Task MotmOyVer(int macId, int hedefUyeId, string hedefAd)
     {
-        if (aktifUyelik == null) return;
+        if (aktifUyelik == null || motmKaydediliyor) return;
 
-        var eskiler = await Db.OyuncuPuanlari
-            .Where(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id)
-            .ToListAsync();
-
-        var ayniKisiSeciliMi = eskiler.Any(x => x.HedefUyeId == hedefUyeId && x.MacinOyuncusuMu);
-
-        foreach (var kayit in eskiler)
-            kayit.MacinOyuncusuMu = false;
-
-        if (!ayniKisiSeciliMi)
+        motmKaydediliyor = true;
+        try
         {
-            var hedefKayit = eskiler.FirstOrDefault(x => x.HedefUyeId == hedefUyeId);
+            var mac = await Db.Maclar
+                .Include(m => m.Katilimlar)
+                .FirstOrDefaultAsync(m => m.Id == macId);
+            if (mac == null || mac.Durum != "Oynandi")
+            {
+                bilgiMesaji = "Bu maç oylamaya açık değil.";
+                return;
+            }
+
+            var oynayanIdler = MactaOynayanlar(mac)
+                .Where(k => k.GrupUyesiId.HasValue)
+                .Select(k => k.GrupUyesiId!.Value)
+                .ToHashSet();
+
+            if (!oynayanIdler.Contains(aktifUyelik.Id))
+            {
+                bilgiMesaji = "Sadece bu maçta oynayan oyuncular oy kullanabilir.";
+                return;
+            }
+
+            if (hedefUyeId == aktifUyelik.Id || !oynayanIdler.Contains(hedefUyeId))
+            {
+                bilgiMesaji = "Geçersiz oyuncu seçimi.";
+                return;
+            }
+
+            var zatenMotmVerdiMi = await Db.OyuncuPuanlari
+                .AnyAsync(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id && p.MacinOyuncusuMu);
+
+            if (zatenMotmVerdiMi)
+            {
+                motmPanelMacId = null;
+                bilgiMesaji = "Bu maç için Maçın Oyuncusu oyun zaten kilitlendi.";
+                await VerileriYukle();
+                return;
+            }
+
+            var hedefKayit = await Db.OyuncuPuanlari
+                .FirstOrDefaultAsync(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id && p.HedefUyeId == hedefUyeId);
+
             if (hedefKayit != null)
             {
                 hedefKayit.MacinOyuncusuMu = true;
@@ -1803,25 +2026,21 @@
                 });
             }
 
+            await Db.SaveChangesAsync();
+            motmPanelMacId = null;
             motmAnimUyeId = hedefUyeId;
             motmAnimTick++;
-            bilgiMesaji = $"👑 Maçın Oyuncusu oyun '{hedefAd}' için kaydedildi (+1 oy)!";
+            bilgiMesaji = $"👑 Maçın Oyuncusu oyun '{hedefAd}' olarak kilitlendi!";
+            await VerileriYukle();
+            Oturum.BildirimleriYenile();
         }
-        else
+        finally
         {
-            bilgiMesaji = $"'{hedefAd}' için verdiğin Maçın Oyuncusu oyu geri alındı.";
+            motmKaydediliyor = false;
         }
-
-        var bosKayitlar = eskiler.Where(x => x.Puan == 0 && !x.MacinOyuncusuMu).ToList();
-        if (bosKayitlar.Any())
-            Db.OyuncuPuanlari.RemoveRange(bosKayitlar);
-
-        await Db.SaveChangesAsync();
-        await VerileriYukle();
-        Oturum.BildirimleriYenile();
     }
 
-    private async Task PuanlamaPaneliAc(int macId, List<MacKatilim> puanlanabilir)
+    private void PuanlamaPaneliAc(int macId, bool benMactaOynadimMi, bool kalanVar)
     {
         if (puanlananMacId == macId)
         {
@@ -1829,84 +2048,69 @@
             return;
         }
 
+        if (!benMactaOynadimMi || !kalanVar)
+            return;
+
         if (motmPanelMacId == macId)
             motmPanelMacId = null;
 
         puanlananMacId = macId;
-        puanTaslaklari.Clear();
         puanKartIndex = 0;
-        puanKartYon = 1;
+    }
 
-        if (aktifUyelik == null) return;
+    private void SonrayaBirak(int guvenliIdx, int kalanSayi)
+    {
+        if (kalanSayi > 1)
+            puanKartIndex = (guvenliIdx + 1) % kalanSayi;
+    }
 
-        var mevcutOylar = await Db.OyuncuPuanlari
-            .Where(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id)
-            .ToListAsync();
+    private async Task HizliPuanSecVeKaydetAsync(int macId, int hedefUyeId, int puan)
+    {
+        if (aktifUyelik == null || puanKaydediliyor) return;
 
-        foreach (var o in puanlanabilir)
+        puanKaydediliyor = true;
+        try
         {
-            var uId = o.GrupUyesiId!.Value;
-            var eski = mevcutOylar.FirstOrDefault(x => x.HedefUyeId == uId);
-            if (eski != null && eski.Puan > 0)
+            var mac = await Db.Maclar
+                .Include(m => m.Katilimlar)
+                .FirstOrDefaultAsync(m => m.Id == macId);
+            if (mac == null || mac.Durum != "Oynandi")
             {
-                puanTaslaklari[uId] = eski.Puan;
+                bilgiMesaji = "Bu maç oylamaya açık değil.";
+                return;
             }
-        }
-    }
 
-    private void HizliPuanSec(int hedefUyeId, int puan, int toplamSayi)
-    {
-        puanTaslaklari[hedefUyeId] = Math.Clamp(puan, 1, 10);
-        puanKartYon = 1;
-        puanKartIndex = Math.Min(puanKartIndex + 1, toplamSayi);
-    }
+            var oynayanIdler = MactaOynayanlar(mac)
+                .Where(k => k.GrupUyesiId.HasValue)
+                .Select(k => k.GrupUyesiId!.Value)
+                .ToHashSet();
 
-    private void HizliOyuncuGec(int hedefUyeId, int toplamSayi)
-    {
-        puanTaslaklari.Remove(hedefUyeId);
-        puanKartYon = 1;
-        puanKartIndex = Math.Min(puanKartIndex + 1, toplamSayi);
-    }
-
-    private void HizliOncekiKart()
-    {
-        if (puanKartIndex > 0)
-        {
-            puanKartYon = -1;
-            puanKartIndex--;
-        }
-    }
-
-    private void HizliKartaGit(int index)
-    {
-        puanKartYon = index >= puanKartIndex ? 1 : -1;
-        puanKartIndex = Math.Max(0, index);
-    }
-
-    private async Task PuanlariKaydet(int macId)
-    {
-        if (aktifUyelik == null) return;
-
-        var eskiler = await Db.OyuncuPuanlari
-            .Where(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id)
-            .ToListAsync();
-
-        if (!puanTaslaklari.Any() && !eskiler.Any(x => x.Puan > 0))
-        {
-            bilgiMesaji = "Kaydetmek için en az 1 oyuncuya puan ver.";
-            return;
-        }
-
-        var mevcutMotmHedefId = eskiler.FirstOrDefault(x => x.MacinOyuncusuMu)?.HedefUyeId;
-        var eskiMap = eskiler.ToDictionary(x => x.HedefUyeId);
-
-        foreach (var kv in puanTaslaklari)
-        {
-            var yeniPuan = Math.Clamp(kv.Value, 1, 10);
-            if (eskiMap.TryGetValue(kv.Key, out var mevcutKayit))
+            if (!oynayanIdler.Contains(aktifUyelik.Id))
             {
-                mevcutKayit.Puan = yeniPuan;
-                mevcutKayit.MacinOyuncusuMu = (mevcutMotmHedefId == kv.Key);
+                bilgiMesaji = "Sadece bu maçta oynayan oyuncular puanlama yapabilir.";
+                return;
+            }
+
+            if (hedefUyeId == aktifUyelik.Id || !oynayanIdler.Contains(hedefUyeId))
+            {
+                bilgiMesaji = "Geçersiz oyuncu seçimi.";
+                return;
+            }
+
+            var mevcut = await Db.OyuncuPuanlari
+                .FirstOrDefaultAsync(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id && p.HedefUyeId == hedefUyeId);
+
+            if (mevcut != null && mevcut.Puan > 0)
+            {
+                bilgiMesaji = "Bu oyuncuya zaten puan verdin, oylar kilitlidir.";
+                await VerileriYukle();
+                return;
+            }
+
+            var netPuan = Math.Clamp(puan, 1, 10);
+            if (mevcut != null)
+            {
+                mevcut.Puan = netPuan;
             }
             else
             {
@@ -1914,30 +2118,40 @@
                 {
                     MacId = macId,
                     OyVerenUyeId = aktifUyelik.Id,
-                    HedefUyeId = kv.Key,
-                    Puan = yeniPuan,
-                    MacinOyuncusuMu = (mevcutMotmHedefId == kv.Key)
+                    HedefUyeId = hedefUyeId,
+                    Puan = netPuan,
+                    MacinOyuncusuMu = false
                 });
             }
-        }
 
-        foreach (var eski in eskiler.Where(x => !puanTaslaklari.ContainsKey(x.HedefUyeId)))
-        {
-            if (eski.MacinOyuncusuMu)
-                eski.Puan = 0;
+            await Db.SaveChangesAsync();
+            await VerileriYukle();
+
+            var guncelPuanlar = macBazliPuanlar.TryGetValue(macId, out var gp) ? gp : new List<OyuncuPuani>();
+            var puanlananSet = guncelPuanlar
+                .Where(p => p.OyVerenUyeId == aktifUyelik.Id && p.Puan > 0 && oynayanIdler.Contains(p.HedefUyeId) && p.HedefUyeId != aktifUyelik.Id)
+                .Select(p => p.HedefUyeId)
+                .ToHashSet();
+            var kalan = oynayanIdler.Count(id => id != aktifUyelik.Id && !puanlananSet.Contains(id));
+
+            if (kalan == 0)
+            {
+                puanlananMacId = null;
+                puanKartIndex = 0;
+                bilgiMesaji = "⭐ Tüm oyuncuları puanladın! Oyların kilitlendi.";
+            }
             else
-                Db.OyuncuPuanlari.Remove(eski);
-        }
+            {
+                puanKartIndex = 0;
+                bilgiMesaji = $"✓ Puan kilitlendi! Kalan oyuncu: {kalan}";
+            }
 
-        var kaydedilenSayi = puanTaslaklari.Count;
-        await Db.SaveChangesAsync();
-        puanlananMacId = null;
-        puanKartIndex = 0;
-        bilgiMesaji = kaydedilenSayi > 0
-            ? $"⭐ {kaydedilenSayi} oyuncunun puanı kaydedildi!"
-            : "Önceki oyuncu puanları temizlendi.";
-        await VerileriYukle();
-        Oturum.BildirimleriYenile();
+            Oturum.BildirimleriYenile();
+        }
+        finally
+        {
+            puanKaydediliyor = false;
+        }
     }
 
     private string MevkiKisalt(string? mevki) => mevki switch
@@ -2500,30 +2714,6 @@
         Oturum.BildirimleriYenile();
     }
 
-    private async Task PuanlarimiTemizle(int macId)
-    {
-        if (aktifUyelik == null) return;
-        var oylar = await Db.OyuncuPuanlari
-            .Where(p => p.MacId == macId && p.OyVerenUyeId == aktifUyelik.Id)
-            .ToListAsync();
-
-        foreach (var oy in oylar)
-        {
-            if (oy.MacinOyuncusuMu)
-                oy.Puan = 0;
-            else
-                Db.OyuncuPuanlari.Remove(oy);
-        }
-
-        await Db.SaveChangesAsync();
-        puanTaslaklari.Clear();
-        puanlananMacId = null;
-        puanKartIndex = 0;
-        bilgiMesaji = "Bu maç için verdiğin puanlar silindi.";
-        await VerileriYukle();
-        Oturum.BildirimleriYenile();
-    }
-
     private async Task AnketSil(int anketId)
     {
         var anket = await Db.ZamanAnketleri
@@ -2589,6 +2779,25 @@
 
         await JS.InvokeVoidAsync("navigator.clipboard.writeText", metin);
         bilgiMesaji = "Oylama duyurusu kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
+    }
+
+    private async Task WhatsAppMacEksikOyHatirlatKopyala(Mac mac, List<string> eksikOlanlar, List<string> hicVermeyenler)
+    {
+        var link = $"{Nav.BaseUri.TrimEnd('/')}/maclar?oyla={mac.Id}&panel=motm";
+        var satirlar = new List<string>();
+        if (hicVermeyenler.Any())
+            satirlar.Add($"❌ Hiç oy vermeyenler: {string.Join(", ", hicVermeyenler)}");
+        if (eksikOlanlar.Any())
+            satirlar.Add($"⏳ Eksik oyu olanlar: {string.Join(", ", eksikOlanlar)}");
+
+        var metin = $"⚠️ *KadroX Maç Sonu Oylama Hatırlatması*\n" +
+                    $"🏟️ {mac.SahaAdi} ({mac.SkorA ?? 0} - {mac.SkorB ?? 0})\n" +
+                    $"🗓️ {mac.Tarih.ToString("dd MMMM dddd", TrCulture)}\n\n" +
+                    $"{string.Join("\n", satirlar)}\n\n" +
+                    $"Hemen girip oyunu kullan (oylar kilitlenir 🔒):\n{link}";
+
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", metin);
+        bilgiMesaji = "Oylama hatırlatması kopyalandı! WhatsApp grubuna yapıştırabilirsin.";
     }
 
     private async Task WhatsAppAnketDuyurKopyala(ZamanAnketi anket)

@@ -3947,9 +3947,9 @@ select.kx-input option {
 .kx-season-table-head,
 .kx-season-table-row {
     display: grid;
-    grid-template-columns: 24px 1fr 24px 24px 24px 24px 30px;
+    grid-template-columns: 22px 1fr 20px 20px 20px 20px 24px 38px;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
     text-align: center;
 }
 
@@ -3970,6 +3970,30 @@ select.kx-input option {
     font-size: 12px;
     padding: 9px 4px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.kx-season-player-cell {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    text-align: left;
+}
+
+.kx-season-row-sub {
+    opacity: 0.6;
+}
+
+.kx-baraj-badge {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 99px;
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    color: #94a3b8;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .kx-past-season-winners {

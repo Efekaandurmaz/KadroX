@@ -181,7 +181,8 @@
         var aktifSezon = sezonRaporu.AktifSezon;
         var kalanMac = Math.Max(0, aktifSezon.HedefMacSayisi - aktifSezon.OynananMacSayisi);
         var ilerlemeYuzde = (int)Math.Round((double)aktifSezon.OynananMacSayisi * 100.0 / aktifSezon.HedefMacSayisi);
-        var liderSatir = aktifSezon.PuanTablosu.FirstOrDefault(x => x.Puan > 0);
+        var liderSatir = aktifSezon.PuanTablosu.FirstOrDefault(x => x.BarajGecti && x.Puan > 0)
+            ?? aktifSezon.PuanTablosu.FirstOrDefault(x => x.Puan > 0);
         var golLiderSatir = aktifSezon.PuanTablosu.Where(x => x.Gol > 0).OrderByDescending(x => x.Gol).ThenByDescending(x => x.Puan).FirstOrDefault();
         var motmLiderSatir = aktifSezon.PuanTablosu.Where(x => x.MotmSayisi > 0).OrderByDescending(x => x.MotmSayisi).ThenByDescending(x => x.Puan).FirstOrDefault();
 
@@ -196,13 +197,13 @@
                     <div class="kx-season-progress-fill" style="width:@(ilerlemeYuzde)%;"></div>
                 </div>
                 <div style="font-size:11.5px; color:#cbd5e1; margin:6px 0 10px;">
-                    @(kalanMac > 0 ? $"Kupaların verilmesine {kalanMac} maç kaldı! (Her 8 maçta 3 kupa)" : "Yeni sezon başlıyor!")
+                    @(kalanMac > 0 ? $"Kupaların verilmesine {kalanMac} maç kaldı! (Her 8 maçta 3 kupa • Şampiyonluk barajı: en az 5 maç)" : "Yeni sezon başlıyor! (Şampiyonluk barajı: en az 5 maç)")
                 </div>
 
                 <div class="kx-season-leaders">
                     <div class="kx-sleader-chip gold">
                         <span class="kx-sleader-lbl">🏆 Lider</span>
-                        <strong>@(liderSatir != null ? $"{liderSatir.Ad} ({liderSatir.Puan}p)" : "—")</strong>
+                        <strong>@(liderSatir != null ? $"{liderSatir.Ad} ({liderSatir.MacBasiPuan:0.00})" : "—")</strong>
                     </div>
                     <div class="kx-sleader-chip emerald">
                         <span class="kx-sleader-lbl">⚽ Gol</span>
@@ -229,7 +230,8 @@
                         <span>G</span>
                         <span>B</span>
                         <span>M</span>
-                        <span style="text-align:right;">P</span>
+                        <span>P</span>
+                        <span style="text-align:right;">Ort.</span>
                     </div>
 
                     @for (int i = 0; i < aktifSezon.PuanTablosu.Count; i++)
@@ -237,21 +239,29 @@
                         var o = aktifSezon.PuanTablosu[i];
                         var sira = i + 1;
                         var benimSatir = aktifUyeId.HasValue && o.UyeId == aktifUyeId.Value;
-                        <div class="kx-season-table-row @(benimSatir ? "kx-rank-row-me" : "")">
-                            <span style="font-weight:800; color:@(sira <= 3 ? "#fbbf24" : "#94a3b8");">
-                                @(sira == 1 ? "🏆" : sira.ToString())
+                        <div class="kx-season-table-row @(benimSatir ? "kx-rank-row-me" : "") @(!o.BarajGecti ? "kx-season-row-sub" : "")">
+                            <span style="font-weight:800; color:@(!o.BarajGecti ? "#64748b" : (sira <= 3 ? "#fbbf24" : "#94a3b8"));">
+                                @(sira == 1 && o.BarajGecti ? "🏆" : sira.ToString())
                             </span>
-                            <a href="oyuncu/@o.UyeId" class="kx-player-link" style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@o.Ad</a>
+                            <div class="kx-season-player-cell">
+                                <a href="oyuncu/@o.UyeId" class="kx-player-link" style="font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">@o.Ad</a>
+                                @if (!o.BarajGecti)
+                                {
+                                    <span class="kx-baraj-badge">&lt;@aktifSezon.GecerliBaraj maç</span>
+                                }
+                            </div>
                             <span style="color:#94a3b8;">@o.Oynanan</span>
                             <span style="color:#86efac;">@o.Galibiyet</span>
                             <span style="color:#fde68a;">@o.Beraberlik</span>
                             <span style="color:#fca5a5;">@o.Maglubiyet</span>
-                            <span style="text-align:right; font-weight:900; color:#10e856;">@o.Puan</span>
+                            <span style="color:#cbd5e1; font-weight:700;">@o.Puan</span>
+                            <span style="text-align:right; font-weight:900; color:@(o.BarajGecti ? "#10e856" : "#64748b");">@o.MacBasiPuan.ToString("0.00")</span>
                         </div>
                     }
 
-                    <div style="font-size:10.5px; color:#64748b; text-align:center; margin-top:8px;">
-                        G: +3 • B: +1 • M: 0 (Eşitlikte averaj → reyting)
+                    <div style="font-size:10.5px; color:#64748b; text-align:center; margin-top:8px; line-height:1.45;">
+                        G: +3 • B: +1 • M: 0 • Sıralama: Maç başı puan (Ort.)<br />
+                        Kupa barajı: 8 maçta en az 5 maç@(aktifSezon.Tamamlandi ? "" : $" (şu an {aktifSezon.GecerliBaraj}+ maç)")
                     </div>
                 }
             </div>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using KadroX.Models;
 
 namespace KadroX.Services;
@@ -5,6 +6,7 @@ namespace KadroX.Services;
 public static class SezonKupaService
 {
     public const int SezonMacSayisi = 8;
+    public const int MinimumBarajMacSayisi = 5;
 
     public sealed class SezonOyuncuSatiri
     {
@@ -21,6 +23,8 @@ public static class SezonKupaService
         public int ToplamReyting { get; set; }
         public int OySayisi { get; set; }
         public double OrtalamaReyting => OySayisi > 0 ? (double)ToplamReyting / OySayisi : 0;
+        public double MacBasiPuan => Oynanan > 0 ? Math.Round((double)Puan / Oynanan, 2) : 0;
+        public bool BarajGecti { get; set; }
     }
 
     public sealed class KupaKaydi
@@ -42,6 +46,7 @@ public static class SezonKupaService
         public bool Tamamlandi { get; set; }
         public int OynananMacSayisi { get; set; }
         public int HedefMacSayisi { get; set; } = SezonMacSayisi;
+        public int GecerliBaraj { get; set; } = MinimumBarajMacSayisi;
         public DateTime? BaslangicTarihi { get; set; }
         public DateTime? BitisTarihi { get; set; }
         public List<SezonOyuncuSatiri> PuanTablosu { get; set; } = new();
@@ -198,17 +203,25 @@ public static class SezonKupaService
             }
         }
 
+        var baslangic = sezonMaclari.FirstOrDefault()?.Tarih;
+        var bitis = sezonMaclari.LastOrDefault()?.Tarih;
+        var tamamlandi = sezonMaclari.Count == SezonMacSayisi;
+        var gecerliBaraj = tamamlandi
+            ? MinimumBarajMacSayisi
+            : Math.Min(MinimumBarajMacSayisi, Math.Max(1, (int)Math.Ceiling(sezonMaclari.Count * 0.625)));
+
+        foreach (var satir in map.Values)
+            satir.BarajGecti = satir.Oynanan >= gecerliBaraj;
+
         var tablo = map.Values
-            .OrderByDescending(x => x.Puan)
+            .OrderByDescending(x => x.BarajGecti)
+            .ThenByDescending(x => x.Oynanan > 0 ? (double)x.Puan / x.Oynanan : 0.0)
+            .ThenByDescending(x => x.Puan)
             .ThenByDescending(x => x.Averaj)
             .ThenByDescending(x => x.OrtalamaReyting)
             .ThenByDescending(x => x.Gol)
             .ThenBy(x => x.Ad)
             .ToList();
-
-        var baslangic = sezonMaclari.FirstOrDefault()?.Tarih;
-        var bitis = sezonMaclari.LastOrDefault()?.Tarih;
-        var tamamlandi = sezonMaclari.Count == SezonMacSayisi;
 
         var ozet = new SezonOzeti
         {
@@ -216,6 +229,7 @@ public static class SezonKupaService
             Tamamlandi = tamamlandi,
             OynananMacSayisi = sezonMaclari.Count,
             HedefMacSayisi = SezonMacSayisi,
+            GecerliBaraj = gecerliBaraj,
             BaslangicTarihi = baslangic,
             BitisTarihi = bitis,
             PuanTablosu = tablo
@@ -223,7 +237,7 @@ public static class SezonKupaService
 
         if (tamamlandi && tablo.Any())
         {
-            var lider = tablo[0];
+            var lider = tablo.FirstOrDefault(x => x.BarajGecti) ?? tablo[0];
             if (lider.Puan > 0)
             {
                 ozet.Kupalar.Add(new KupaKaydi
@@ -232,7 +246,7 @@ public static class SezonKupaService
                     Tur = "Sampiyon",
                     Baslik = "Sezon Şampiyonu",
                     Ikon = "🏆",
-                    DegerEtiketi = $"{lider.Puan} Puan",
+                    DegerEtiketi = $"{lider.MacBasiPuan.ToString("0.00", CultureInfo.InvariantCulture)} Ort. ({lider.Puan}p / {lider.Oynanan}m)",
                     UyeId = lider.UyeId,
                     OyuncuAd = lider.Ad,
                     BaslangicTarihi = baslangic,
